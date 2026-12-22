@@ -7,14 +7,15 @@ struct AppView: View {
 
   // MARK: Internal
 
-  @Bindable var store: StoreOf<AppFeature>
+  let store: StoreOf<AppFeature>
 
   var body: some View {
     LibraryView(store: store, playerNamespace: namespace)
-      .clipDialogs(store: store, isInFront: !store.isPlayerPresented)
-      .fullScreenCover(isPresented: isPlayerPresented) {
+      .clipDialogs(store: store, surface: .library(isCovered: isPlayerOnScreen))
+      .fullScreenCover(isPresented: isPlayerPresented, onDismiss: { isPlayerOnScreen = false }) {
         FullPlayerView(store: store)
-          .clipDialogs(store: store, isInFront: store.isPlayerPresented)
+          .onAppear { isPlayerOnScreen = true }
+          .clipDialogs(store: store, surface: .player)
           .navigationTransition(.zoom(sourceID: PlayerTransition.id, in: namespace))
       }
       .task { await store.send(.task).finish() }
@@ -23,6 +24,9 @@ struct AppView: View {
   // MARK: Private
 
   @Namespace private var namespace
+
+  /// Stays `true` until the closing animation ends. UIKit crashes if a dialog opens before that.
+  @State private var isPlayerOnScreen = false
 
   private var isPlayerPresented: Binding<Bool> {
     Binding {
