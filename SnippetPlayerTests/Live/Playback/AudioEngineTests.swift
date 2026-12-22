@@ -173,7 +173,7 @@ struct AudioEngineTests {
 
   @Test
   func `a boosted quiet clip with peaks never clips`() async throws {
-    let sound = try SoundClip.sine(0.05, duration: 3, loudness: -32, peaks: 0.95)
+    let sound = try SoundClip.sine(0.05, duration: 3, loudness: -45, peaks: 0.95)
     defer { sound.remove() }
     await engine.apply(PlaybackIntent(current: sound.item(1), isPlaying: true), sequence: 1)
     let output = try await render(seconds: 3)

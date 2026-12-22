@@ -33,7 +33,7 @@ struct GainEnvelopeTests {
     (-16.0, Float(1)),
     (-22.0, Float(1.995)),
     (-10.0, Float(0.501)),
-    (-60.0, Float(3.981)),
+    (-60.0, Float(15.849)),
     (20.0, Float(0.0631)),
     (-Double.infinity, Float(1)),
   ])
