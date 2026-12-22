@@ -4,6 +4,8 @@ import Testing
 
 @testable import SnippetPlayer
 
+// MARK: - AppFeaturePlaybackTests
+
 @MainActor
 struct AppFeaturePlaybackTests {
 
@@ -141,38 +143,31 @@ struct AppFeaturePlaybackTests {
     await store.finish()
   }
 
-  @Test
-  func `the last favorite finishes after it was removed from favorites, then waits at its beginning`() async {
-    var state = AppFeature.State.loaded("Ab", current: "A", isPlaying: true, scope: .favorites)
-    state.clock = .playing(at: 18)
-    let store = makeStore(state)
-    await store.send(.player(.favoriteButtonTapped(.letter("A")))) {
-      $0.library.toggleFavorite(.letter("A"))
+  @Test(arguments: [EndingMode.playNext, .repeatOne])
+  func `removing the last heart keeps the clip and goes on with all clips`(ending: EndingMode) async {
+    let store = makeStore(.loaded("aBc", current: "B", isPlaying: true, scope: .favorites, ending: ending))
+    await store.send(.player(.favoriteButtonTapped(.letter("B")))) {
+      $0.library.toggleFavorite(.letter("B"))
+      $0.queue.expectAllClips()
     }
 
     #expect(store.state.isPlaying)
-    #expect(store.state.intent.next == nil)
+    #expect(store.state.nextLetter == (ending == .repeatOne ? "B" : "c"))
+    await store.send(.player(.nextButtonTapped)) { $0.expectLoaded("c", number: 1) }
 
-    await store.send(.playback(.finished(PlayRef(0, "A")))) {
-      $0.isPlaying = false
-      $0.playNumber = 1
-      $0.clock = .zero
+    // A new favorite doesn't bring the old view back.
+    await store.send(.player(.favoriteButtonTapped(.letter("a")))) {
+      $0.library.toggleFavorite(.letter("a"))
     }
 
-    await store.send(.player(.playPauseButtonTapped)) { $0.isPlaying = true }
+    #expect(store.state.queue.scope == .all)
     await store.finish()
   }
 
   @Test
-  func `continues when a clip to follow appeared just as the current one ended`() async {
-    var state = AppFeature.State.loaded("Ab", current: "A", isPlaying: true, scope: .favorites)
-    state.library.toggleFavorite(.letter("A"))
-    let store = makeStore(state)
-    await store.send(.player(.favoriteButtonTapped(.letter("b")))) {
-      $0.library.toggleFavorite(.letter("b"))
-    }
-
-    await store.send(.playback(.finished(PlayRef(0, "A")))) { $0.expectLoaded("b", number: 1) }
+  func `continues when the engine ended before it knew what follows`() async {
+    let store = makeStore(.loaded("ab", current: "a", isPlaying: true))
+    await store.send(.playback(.finished(PlayRef(0, "a")))) { $0.expectLoaded("b", number: 1) }
     #expect(store.state.isPlaying)
     await store.finish()
   }
@@ -367,4 +362,12 @@ struct AppFeaturePlaybackTests {
     }
   }
 
+}
+
+extension PlaybackQueue {
+  fileprivate mutating func expectAllClips() {
+    guard let currentID else { return }
+    var generator = SeededGenerator(seed: 0)
+    start(currentID, scope: .all, in: [], using: &generator)
+  }
 }

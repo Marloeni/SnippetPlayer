@@ -77,6 +77,20 @@ struct AppFeatureLibraryTests {
     await store.finish()
   }
 
+  @Test
+  func `loads no clip if none was ever played`() async {
+    let store = makeStore { $0.launch(StoredLibrary(clips: .letters("abc"), ending: .repeatOne)) }
+    await store.send(.task)
+
+    await store.receive(\.loaded) {
+      $0.isLoaded = true
+      $0.library = Library(clips: .letters("abc"))
+      $0.expectEnding(.repeatOne)
+    }
+
+    await store.finish()
+  }
+
   @Test(arguments: [nil, StoredLibrary()])
   func `starts empty without a library or without clips`(stored: StoredLibrary?) async {
     let calls = ClientCalls()

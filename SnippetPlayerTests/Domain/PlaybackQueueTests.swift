@@ -47,19 +47,46 @@ struct PlaybackQueueTests {
     #expect(Set(player.playThrough(2)) == ["A", "E"])
   }
 
-  @Test(arguments: [EndingMode.playNext, .shuffle])
-  func `nothing follows in an empty view`(ending: EndingMode) {
-    var player = Player("Ab", start: "A", scope: .favorites, ending: ending)
-    player.change { $0.toggleFavorite(.letter("A")) }
-    #expect(player.current == "A")
-    #expect(player.queue.automaticNext(in: player.clips) == nil)
-    #expect(player.queue.skipTarget(in: player.clips) == nil)
-    #expect(player.queue.previousTarget(in: player.clips) == nil)
+  @Test(arguments: EndingMode.allCases)
+  func `without favorites, playback goes on with all clips`(ending: EndingMode) {
+    var player = Player("aBc", start: "B", scope: .favorites, ending: ending)
+    player.change { $0.toggleFavorite(.letter("B")) }
+    player.checkInvariants()
+    #expect(player.current == "B")
+    #expect(player.queue.scope == .all)
+
+    switch ending {
+    case .playNext: #expect(player.playThrough(3) == "caB")
+    case .repeatOne: #expect(player.playThrough(2) == "BB")
+    case .shuffle: #expect(Set(player.playThrough(2)) == ["a", "c"])
+    }
+
+    player.change { $0.toggleFavorite(.letter("a")) }
+    #expect(player.queue.scope == .all)
   }
 
-  @Test
-  func `a removed current clip is forgotten`() {
-    var player = Player("abc", start: "a", ending: .shuffle)
+  @Test(arguments: EndingMode.allCases)
+  func `the next clip follows a removed one`(ending: EndingMode) {
+    var player = Player("abcd", start: "b", ending: ending)
+    let next = player.queue.skipTarget(in: player.clips)
+    player.change { $0.remove(.letter("b")) }
+    player.checkInvariants()
+    #expect(player.queue.currentID == next)
+    #expect(ending == .shuffle || player.current == "c")
+  }
+
+  @Test(arguments: EndingMode.allCases)
+  func `the next of all clips follows the removed last favorite`(ending: EndingMode) {
+    var player = Player("aBc", start: "B", scope: .favorites, ending: ending)
+    player.change { $0.remove(.letter("B")) }
+    player.checkInvariants()
+    #expect(player.queue.scope == .all)
+    #expect(ending == .shuffle ? player.current != nil : player.current == "c")
+  }
+
+  @Test(arguments: EndingMode.allCases)
+  func `nothing is left after removing the only clip`(ending: EndingMode) {
+    var player = Player("a", start: "a", ending: ending)
     player.change { $0.remove(.letter("a")) }
     #expect(player.queue.currentID == nil)
     #expect(player.queue.upcoming.isEmpty)
@@ -91,19 +118,46 @@ struct PlaybackQueueTests {
     }
 
     #expect(player.queue.previousTarget(in: player.clips) == nil)
-    #expect(Set(player.playThrough(5)) == Set("abcde"))
+    #expect("a" + player.playThrough(7) == heard)
+  }
+
+  @Test(arguments: 1...3, 0..<30)
+  func `going back over the start of a round changes neither round`(steps: Int, seed: UInt64) {
+    var player = Player("abcde", start: "a", ending: .shuffle, seed: seed)
+    player.playThrough(5)
+    let expected = player.queue.upcoming
+
+    for _ in 0..<steps {
+      player.queue.goBack(in: player.clips, using: &player.generator)
+      player.checkInvariants()
+    }
+
+    player.playThrough(steps)
+    #expect(player.queue.upcoming == expected)
+  }
+
+  @Test(arguments: 0..<30)
+  func `a heard clip that leaves the view and returns waits for the next round`(seed: UInt64) {
+    var player = Player("ABCDE", start: "A", scope: .favorites, ending: .shuffle, seed: seed)
+    player.playThrough(2)
+    let expected = player.queue.upcoming
+    player.change { $0.toggleFavorite(.letter("A")) }
+    player.change { $0.toggleFavorite(.letter("A")) }
+    #expect(player.queue.upcoming == expected)
+    player.playThrough(2)
+    #expect(Set(player.playThrough(5)) == Set("ABCDE"))
   }
 
   @Test
-  func `history joins no two plays of the same clip after a removal`() {
+  func `previous never leads to the current clip after a removal`() {
     var player = Player("abc", start: "a", ending: .shuffle)
     player.advance(to: "b")
     player.advance(to: "a")
     player.change { $0.remove(.letter("b")) }
-    #expect(player.queue.history.isEmpty)
+    #expect(player.queue.previousTarget(in: player.clips) == nil)
 
     player.advance(to: "c")
-    #expect(player.queue.history.letters == "a")
+    #expect(player.queue.previousTarget(in: player.clips) == .letter("a"))
   }
 
   @Test
@@ -114,7 +168,7 @@ struct PlaybackQueueTests {
     #expect(Set(player.queue.upcoming.letters) == ["A", "C"])
 
     player.queue.start(.letter("C"), scope: .favorites, in: player.clips, using: &player.generator)
-    #expect(player.queue.history.letters == "A")
+    #expect(player.queue.previousTarget(in: player.clips) == .letter("A"))
     #expect(player.queue.upcoming.letters == "A")
   }
 
@@ -170,11 +224,15 @@ struct PlaybackQueueTests {
 
       case 9:
         guard let letter = unused.popLast() else { break }
+        let upNext = player.queue.upcoming.first
 
         player.change { library in
           library.insertPlaceholders([.letter(letter)])
           library.finishImport(.fixture(letter))
         }
+
+        // Only a clip that would follow itself gives way.
+        #expect(upNext == player.queue.currentID || player.queue.upcoming.first == upNext)
 
       case 10:
         if let clip {
@@ -183,17 +241,11 @@ struct PlaybackQueueTests {
 
       default:
         guard let clip, player.clips.count > 1 else { break }
-
-        // As the app does it: move on first, then delete.
-        if clip.id == player.queue.currentID {
-          guard let target = player.queue.skipTarget(in: player.clips), target != clip.id else { break }
-          player.advance(to: target.letter)
-        }
-
         player.change { $0.remove(clip.id) }
       }
 
       player.checkInvariants()
+      player.checkRounds()
     }
 
     // However it got here, a whole round still plays every clip exactly once.
@@ -266,11 +318,7 @@ struct PlaybackQueueTests {
     func checkInvariants() {
       let members = clips.filter(queue.scope.contains).map(\.id)
       let upcoming = queue.upcoming
-      #expect(Set(upcoming).count == upcoming.count)
       #expect(Set(upcoming).isSubset(of: members))
-      #expect(Set(queue.history).isSubset(of: members))
-      #expect(queue.history.isEmpty || queue.history.last != queue.currentID)
-      #expect(zip(queue.history, queue.history.dropFirst()).allSatisfy { $0 != $1 })
 
       guard let currentID = queue.currentID else { return }
       #expect(clips.contains { $0.id == currentID })
@@ -280,16 +328,43 @@ struct PlaybackQueueTests {
       case .shuffle:
         #expect(upcoming.isEmpty == members.isEmpty)
         #expect(queue.automaticNext(in: clips) == upcoming.first)
-        #expect(!hasOthers || upcoming.first != currentID)
+        #expect(!hasOthers || zip([currentID] + upcoming, upcoming).allSatisfy { $0 != $1 })
+
+        if let previous = queue.previousTarget(in: clips) {
+          #expect(members.contains(previous) && previous != currentID)
+        }
 
       case .playNext:
-        #expect(upcoming.isEmpty && queue.history.isEmpty)
+        #expect(upcoming.isEmpty)
         #expect(!hasOthers || queue.automaticNext(in: clips) != currentID)
 
       case .repeatOne:
-        #expect(upcoming.isEmpty && queue.history.isEmpty)
+        #expect(upcoming.isEmpty)
         #expect(queue.automaticNext(in: clips) == currentID)
         #expect(!hasOthers || queue.skipTarget(in: clips) != currentID)
+      }
+    }
+
+    /// Neither going back nor a clip that briefly leaves the view changes what a round still plays.
+    func checkRounds() {
+      guard queue.ending == .shuffle, let currentID = queue.currentID else { return }
+      let members = clips.filter(queue.scope.contains).map(\.id)
+
+      if members.contains(currentID), queue.previousTarget(in: clips) != nil {
+        var returned = self
+        returned.queue.goBack(in: clips, using: &returned.generator)
+        returned.playThrough(1)
+        #expect(returned.queue.currentID == currentID)
+        #expect(returned.queue.upcoming == queue.upcoming)
+      }
+
+      guard queue.scope == .favorites else { return }
+
+      for id in members where !queue.upcoming.contains(id) {
+        var toggled = self
+        toggled.change { $0.toggleFavorite(id) }
+        toggled.change { $0.toggleFavorite(id) }
+        #expect(toggled.queue.upcoming == queue.upcoming)
       }
     }
 

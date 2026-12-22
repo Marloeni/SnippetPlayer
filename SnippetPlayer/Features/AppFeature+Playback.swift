@@ -60,16 +60,10 @@ extension AppFeature {
     state.resumesAfterInterruption = false
   }
 
-  /// Something may follow by now even though the engine had nothing to go on with. Otherwise the
-  /// clip waits at its beginning, as a new play-through because the old one is over.
+  /// For when the engine had nothing to go on with, or something that is gone.
   private func playOn(_ state: inout State) {
-    if let next = state.upNext {
-      jump(to: next.id, &state)
-    } else {
-      state.playNumber += 1
-      state.clock = .zero
-      pause(&state)
-    }
+    guard let next = state.upNext else { return }
+    jump(to: next.id, &state)
   }
 
 }

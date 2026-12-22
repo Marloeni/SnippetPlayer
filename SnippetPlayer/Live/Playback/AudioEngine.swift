@@ -54,34 +54,21 @@ actor AudioEngine {
   }
 
   func apply(_ intent: PlaybackIntent, sequence: Int) {
-    guard sequence > appliedSequence else { return }
-    appliedSequence = sequence
-    showsVideo = intent.showsVideo
-
-    for step in EnginePlan.steps(from: state, to: intent) {
-      switch step {
-      case .unload:
-        unload()
-
-      case .load(let item, let next, let isPlaying):
-        load(item, next: next, isPlaying: isPlaying)
-
-      case .setNext(let item):
-        next = item
-
-        if isPlaying {
-          preloadNext()
-        }
-
-      case .setPlaying(true):
-        play(from: frame)
-
-      case .setPlaying(false):
-        halt()
-      }
+    let isNew = sequence > appliedSequence
+    if isNew {
+      appliedSequence = sequence
+      latestIntent = intent
     }
 
-    sendVideo()
+    // Even an outdated pause shows that the reducer knows about the stop.
+    let endsWait = waitsForPause && !intent.isPlaying
+    if endsWait {
+      waitsForPause = false
+    }
+
+    if isNew || endsWait {
+      follow(latestIntent)
+    }
   }
 
   /// Seeks have their own sequence: one that overtakes the intent loading its clip must not make
@@ -110,14 +97,14 @@ actor AudioEngine {
   func handle(_ event: AudioSessionEvent) {
     switch event {
     case .interruptionBegan:
-      halt()
+      stopUnasked()
       events.send(.interruptionBegan)
 
     case .interruptionEnded(let shouldResume):
       events.send(.interruptionEnded(shouldResume: shouldResume))
 
     case .outputDisconnected:
-      halt()
+      stopUnasked()
       events.send(.outputDisconnected)
 
     case .configurationChanged(let engine):
@@ -167,6 +154,9 @@ actor AudioEngine {
 
   // MARK: Private
 
+  /// Closer to the end than this, the preloaded clip can't be replaced in time and is heard anyway.
+  private static let exchangeMargin: TimeInterval = 0.25
+
   private static let logger = Logger(subsystem: "SnippetPlayer", category: "AudioEngine")
 
   private let queue = DispatchSerialQueue(label: "AudioEngine", qos: .userInitiated)
@@ -176,10 +166,14 @@ actor AudioEngine {
   private var graph: PlaybackGraph?
   private var isSessionConfigured = false
   private var appliedSequence = Int.min
+  private var latestIntent = PlaybackIntent()
+  private var waitsForPause = false
   private var seekSequence = Int.min
   private var earlySeek: (ref: PlayRef, position: TimeInterval)?
 
   private var current: PlayItem?
+
+  /// The newest wish. Just before the end, another clip may already be preloaded.
   private var next: PlayItem?
   private var isPlaying = false
   private var showsVideo = false
@@ -194,12 +188,12 @@ actor AudioEngine {
   private var anchor = PlaybackAnchor(position: 0, hostTime: 0, isAdvancing: false)
 
   private var state: EngineState {
-    var state = EngineState(current: current?.ref, next: next?.ref, isPlaying: isPlaying)
-    if let voice, let rendered = voice.rendered {
-      state.remaining = seconds(voice.totalFrames - rendered.frame)
-    }
+    EngineState(current: current?.ref, next: next?.ref, isPlaying: isPlaying)
+  }
 
-    return state
+  private var isTooLateToExchange: Bool {
+    guard preloaded != nil, let voice, let rendered = voice.rendered else { return false }
+    return seconds(voice.totalFrames - rendered.frame) < Self.exchangeMargin
   }
 
   /// The position that is heard right now.
@@ -230,6 +224,37 @@ actor AudioEngine {
       hostTime: hostTime + max(0, -position),
       isAdvancing: true,
     )
+  }
+
+  private func follow(_ intent: PlaybackIntent) {
+    var intent = intent
+    intent.isPlaying = intent.isPlaying && !waitsForPause
+    showsVideo = intent.showsVideo
+
+    for step in EnginePlan.steps(from: state, to: intent) {
+      switch step {
+      case .unload:
+        unload()
+
+      case .load(let item, let next, let isPlaying):
+        load(item, next: next, isPlaying: isPlaying)
+
+      case .setNext(let item):
+        next = item
+
+        if isPlaying, !isTooLateToExchange {
+          preloadNext()
+        }
+
+      case .setPlaying(true):
+        play(from: frame)
+
+      case .setPlaying(false):
+        halt()
+      }
+    }
+
+    sendVideo()
   }
 
   private func load(_ item: PlayItem, next: PlayItem?, isPlaying: Bool) {
@@ -302,6 +327,15 @@ actor AudioEngine {
     frame = audibleFrame
     stopVoices()
     rest()
+  }
+
+  /// Stops for a reason the reducer doesn't know yet. It answers with a pause. Until then, intents to
+  /// play are older than the stop and must not bring the sound back, for example on the speaker.
+  private func stopUnasked() {
+    // Otherwise there may be nothing to pause, and so no answer to wait for.
+    guard isPlaying else { return }
+    waitsForPause = true
+    halt()
   }
 
   private func rest() {
@@ -435,7 +469,9 @@ actor AudioEngine {
   private func ended(_ id: Int) {
     guard isPlaying, let voice, voice.id == id else { return }
 
-    guard let next else {
+    let started = preloaded?.isStarted == true ? preloaded : nil
+
+    guard let following = started?.item ?? next else {
       frame = 0
       stopVoices()
       isPlaying = false
@@ -445,24 +481,24 @@ actor AudioEngine {
       return
     }
 
-    current = next
-    self.next = nil
+    current = following
+    next = nil
     frame = 0
-    events.send(.advanced(next.ref))
+    events.send(.advanced(following.ref))
 
-    guard let preloaded, preloaded.isStarted else {
+    guard let started else {
       // Preparing it failed or took too long.
       play(from: 0)
       return
     }
 
-    preloaded.isMeasured = true
-    self.voice = preloaded
-    self.preloaded = nil
+    started.isMeasured = true
+    self.voice = started
+    preloaded = nil
     voice.node.stop()
 
     report(
-      measuredAnchor(of: preloaded)
+      measuredAnchor(of: started)
         ?? PlaybackAnchor(position: 0, hostTime: PlaybackAnchor.now, isAdvancing: true)
     )
   }

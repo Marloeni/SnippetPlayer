@@ -321,17 +321,40 @@ struct AppFeaturePlayerTests {
     #expect(calls.saved?.currentID == nil)
   }
 
-  @Test
-  func `deleting the only favorite while playing favorites unloads it`() async {
-    let state = AppFeature.State.loaded("Ab", current: "A", isPlaying: true, scope: .favorites, filter: .favorites)
-    let store = makeStore(state)
-    await delete("A", in: store) {
-      $0.library.remove(.letter("A"))
-      $0.queue.clear()
-      $0.isPlaying = false
+  @Test(arguments: [EndingMode.playNext, .repeatOne], [true, false])
+  func `deleting the only favorite goes on with all clips`(ending: EndingMode, isPlaying: Bool) async {
+    let calls = ClientCalls()
+
+    let state = AppFeature.State.loaded(
+      "aBc",
+      current: "B",
+      isPlaying: isPlaying,
+      scope: .favorites,
+      ending: ending,
+      filter: .favorites,
+    )
+
+    let store = makeStore(state, calls: calls)
+    await delete("B", in: store) {
+      $0.expectLoaded("c", number: 1, scope: .all)
+      $0.library.remove(.letter("B"))
     }
 
+    #expect(calls.intent?.isPlaying == isPlaying)
+    #expect(calls.intent?.next?.ref == PlayRef(2, ending == .repeatOne ? "c" : "a"))
     #expect(store.state.filter == .favorites)
+  }
+
+  @Test
+  func `deleting the only favorite in shuffle goes on with all clips`() async {
+    let store = makeStore(.loaded("aBc", current: "B", isPlaying: true, scope: .favorites, ending: .shuffle))
+    store.exhaustivity = .off
+    await store.send(.player(.deleteButtonTapped(.letter("B"))))
+    await store.send(.dialog(.deleteConfirmed))
+    #expect(store.state.currentLetter == "a" || store.state.currentLetter == "c")
+    #expect(store.state.playNumber == 1)
+    #expect(store.state.isPlaying)
+    await store.finish()
   }
 
   @Test
