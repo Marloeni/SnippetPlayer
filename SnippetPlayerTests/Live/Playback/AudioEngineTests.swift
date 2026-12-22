@@ -72,6 +72,100 @@ struct AudioEngineTests {
   }
 
   @Test
+  func `a next clip exchanged too late follows after starting again`() async throws {
+    let first = try SoundClip.constant(0.5, duration: 2)
+    let second = try SoundClip.constant(0.25, duration: 2)
+    defer {
+      first.remove()
+      second.remove()
+    }
+
+    await engine.apply(PlaybackIntent(current: first.item(1), next: second.item(2), isPlaying: true), sequence: 1)
+    _ = try await render(seconds: 1.9)
+    await engine.apply(PlaybackIntent(current: first.item(1), next: first.item(2), isPlaying: true), sequence: 2)
+    await engine.seek(first.item(1).ref, to: 0, sequence: 3)
+    let output = try await render(seconds: 3)
+
+    #expect(abs(output[Int(2.8 * 48000)] - 0.5 * outputLevel) < 0.01)
+  }
+
+  @Test
+  func `a next clip exchanged too late leaves the prepared one, which is reported`() async throws {
+    let first = try SoundClip.constant(0.5, duration: 2)
+    let second = try SoundClip.constant(0.25, duration: 2)
+    let third = try SoundClip.constant(0.125, duration: 2)
+    defer {
+      first.remove()
+      second.remove()
+      third.remove()
+    }
+
+    await engine.apply(PlaybackIntent(current: first.item(1), next: second.item(2), isPlaying: true), sequence: 1)
+    var output = try await render(seconds: 1.9)
+    await engine.apply(PlaybackIntent(current: first.item(1), next: third.item(2), isPlaying: true), sequence: 2)
+    output += try await render(seconds: 1)
+    let seam = try expectClip(output, from: start(of: output), level: 0.5)
+
+    #expect(abs(output[seam + 24000] - 0.25 * outputLevel) < 0.01)
+    #expect(await received(2).last == .advanced(second.item(2).ref))
+  }
+
+  @Test(arguments: [AudioSessionEvent.outputDisconnected, .interruptionBegan])
+  func `after stopping by itself, only a new wish to play makes sound`(event: AudioSessionEvent) async throws {
+    let first = try SoundClip.constant(0.5, duration: 3)
+    let second = try SoundClip.constant(0.25, duration: 3)
+    defer {
+      first.remove()
+      second.remove()
+    }
+
+    let playing = PlaybackIntent(current: first.item(1), next: second.item(2), isPlaying: true)
+    let paused = PlaybackIntent(current: first.item(1), next: second.item(2))
+    await engine.apply(playing, sequence: 1)
+    _ = try await render(seconds: 0.5)
+    await engine.handle(event)
+
+    // Sent before the reducer heard about it.
+    var stale = playing
+    stale.next = first.item(2)
+    await engine.apply(stale, sequence: 2)
+    #expect(try await render(seconds: 0.1).isEmpty)
+    await engine.apply(PlaybackIntent(current: second.item(2), isPlaying: true), sequence: 3)
+    #expect(try await render(seconds: 0.1).isEmpty)
+
+    var current = paused
+    current.current = second.item(2)
+    current.next = nil
+    await engine.apply(current, sequence: 4)
+    current.isPlaying = true
+    await engine.apply(current, sequence: 5)
+    #expect(try await render(seconds: 0.1).count == 4800)
+  }
+
+  @Test
+  func `playing again works even if it overtakes the pause`() async throws {
+    let sound = try SoundClip.constant(0.5, duration: 3)
+    defer { sound.remove() }
+    let playing = PlaybackIntent(current: sound.item(1), isPlaying: true)
+    await engine.apply(playing, sequence: 1)
+    _ = try await render(seconds: 0.5)
+    await engine.handle(.interruptionBegan)
+    await engine.apply(playing, sequence: 3)
+    await engine.apply(PlaybackIntent(current: sound.item(1)), sequence: 2)
+    #expect(try await render(seconds: 0.1).count == 4800)
+  }
+
+  @Test
+  func `playing works after losing headphones while paused`() async throws {
+    let sound = try SoundClip.constant(0.5, duration: 3)
+    defer { sound.remove() }
+    await engine.apply(PlaybackIntent(current: sound.item(1)), sequence: 1)
+    await engine.handle(.outputDisconnected)
+    await engine.apply(PlaybackIntent(current: sound.item(1), isPlaying: true), sequence: 2)
+    #expect(try await render(seconds: 0.1).count == 4800)
+  }
+
+  @Test
   func `an outdated intent is ignored`() async throws {
     let first = try SoundClip.constant(0.5, duration: 2)
     let second = try SoundClip.constant(0.25, duration: 2)

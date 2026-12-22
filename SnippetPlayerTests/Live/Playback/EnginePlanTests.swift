@@ -20,7 +20,7 @@ struct EnginePlanTests {
     a3 = item(3, clips[0])
     b2 = item(2, clips[1])
     c2 = item(2, clips[2])
-    playing = EngineState(current: a1.ref, next: b2.ref, isPlaying: true, remaining: 5)
+    playing = EngineState(current: a1.ref, next: b2.ref, isPlaying: true)
   }
 
   // MARK: Internal
@@ -71,18 +71,6 @@ struct EnginePlanTests {
 
     #expect(steps(paused, current: a1, next: c2, isPlaying: true) == [.setNext(c2), .setPlaying(true)])
     #expect(steps(playing, current: a1, next: c2, isPlaying: false) == [.setPlaying(false), .setNext(c2)])
-  }
-
-  @Test
-  func `keeps the preloaded clip just before the end`() {
-    var ending = playing
-    ending.remaining = 0.1
-
-    #expect(steps(ending, current: a1, next: c2, isPlaying: true) == [])
-    #expect(steps(ending, current: a1, next: c2, isPlaying: false) == [.setPlaying(false), .setNext(c2)])
-
-    ending.next = nil
-    #expect(steps(ending, current: a1, next: c2, isPlaying: true) == [.setNext(c2)])
   }
 
   @Test

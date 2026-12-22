@@ -144,18 +144,18 @@ extension AppFeature {
   }
 
   private func delete(_ id: UUID, _ state: inout State) {
-    if id == state.queue.currentID {
-      if let target = state.queue.skipTarget(in: state.library.clips), target != id {
-        jump(to: target, &state)
-      } else {
-        state.isPlaying = false
-        state.isPlayerPresented = false
-        state.resumesAfterInterruption = false
-        state.clock = .zero
-      }
-    }
-
+    let wasCurrent = id == state.queue.currentID
     changeLibrary(&state) { $0.remove(id) }
+    guard wasCurrent else { return }
+    state.clock = .zero
+
+    if state.queue.currentID != nil {
+      state.playNumber += 1
+    } else {
+      state.isPlaying = false
+      state.isPlayerPresented = false
+      state.resumesAfterInterruption = false
+    }
   }
 
 }

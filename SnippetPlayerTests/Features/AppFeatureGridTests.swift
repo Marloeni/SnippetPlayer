@@ -129,7 +129,7 @@ struct AppFeatureGridTests {
     #expect(store.state.currentRef == PlayRef(0, "b"))
     let position = expected.firstIndex(of: "b") ?? expected.startIndex
     let next = expected[position...].dropFirst().first ?? expected.first
-    #expect(calls.intent.map { $0.next?.clip.id.letter == next } ?? true)
+    #expect(store.state.nextLetter == next)
     #expect(calls.saved?.clips.letters == expected)
   }
 

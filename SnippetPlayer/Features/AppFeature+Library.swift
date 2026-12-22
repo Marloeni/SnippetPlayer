@@ -32,19 +32,13 @@ extension AppFeature {
     state.library = Library(clips: stored.clips)
     let clips = state.library.clips
 
-    var scope = stored.scope
-    var currentID = stored.currentID.flatMap { state.library[$0]?.id }
-
-    if currentID == nil {
-      if let first = clips.first(where: scope.contains) {
-        currentID = first.id
-      } else {
-        scope = .all
-        currentID = clips.first?.id
-      }
+    // The stored clip can be gone, and so can the last favorite.
+    let scope = clips.contains(where: stored.scope.contains) ? stored.scope : .all
+    let currentID = stored.currentID.flatMap { id in
+      state.library[id]?.id ?? clips.first(where: scope.contains)?.id
     }
 
-    changeQueue(&state) { [currentID, scope] queue, clips, generator in
+    changeQueue(&state) { queue, clips, generator in
       queue.setEnding(stored.ending, in: clips, using: &generator)
 
       if let currentID {
