@@ -108,7 +108,8 @@ struct Library: Equatable, Sendable {
   ///
   /// The moved items go directly before the visible item that now follows them. At the end of the
   /// view, they go directly after the one that now precedes them.
-  /// - Returns: `false` if the visible order stays the same. Nothing is changed in that case.
+  /// - Returns: `false` if the visible order stays the same or the target isn't in the view. Nothing
+  ///   is changed in that case.
   @discardableResult
   mutating func move(_ ids: [UUID], to target: MoveTarget, in scope: ClipScope) -> Bool {
     let visible = visibleItems(in: scope).map(\.id)
@@ -116,7 +117,8 @@ struct Library: Equatable, Sendable {
     guard !moving.isEmpty else { return false }
 
     var following: UUID?
-    if case .before(let id) = target, let index = visible.firstIndex(of: id) {
+    if case .before(let id) = target {
+      guard let index = visible.firstIndex(of: id) else { return false }
       following = visible[index...].first { !moving.contains($0) }
     }
 
