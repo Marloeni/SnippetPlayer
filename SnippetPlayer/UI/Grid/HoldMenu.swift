@@ -34,9 +34,14 @@ final class HoldMenuRecognizer: UIGestureRecognizer {
 
   // MARK: Internal
 
+  /// Whether the latest touch only closed an open menu. The system also passes it on as a tap.
+  private(set) static var isTouchClosingMenu = false
+
   var actions: () -> [UIAction]
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    Self.isTouchClosingMenu = Self.openMenu != nil
+
     guard opening == nil, event.allTouches?.count == 1, let touch = touches.first else {
       stop()
       return
@@ -82,6 +87,11 @@ final class HoldMenuRecognizer: UIGestureRecognizer {
     false
   }
 
+  // MARK: Fileprivate
+
+  /// Only one can be open. It is set until the closing animation ends.
+  fileprivate static weak var openMenu: UIEditMenuInteraction?
+
   // MARK: Private
 
   /// As long as the system takes to lift the view for dragging.
@@ -97,6 +107,7 @@ final class HoldMenuRecognizer: UIGestureRecognizer {
   private func open() {
     let menu = UIEditMenuInteraction(delegate: self)
     self.menu = menu
+    Self.openMenu = menu
     view?.addInteraction(menu)
     menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: start))
   }
@@ -125,8 +136,12 @@ extension HoldMenuRecognizer: UIEditMenuInteractionDelegate {
     willDismissMenuFor _: UIEditMenuConfiguration,
     animator: any UIEditMenuInteractionAnimating,
   ) {
-    // All tiles share the view, so nothing may stay behind on it.
     animator.addCompletion {
+      if Self.openMenu === interaction {
+        Self.openMenu = nil
+      }
+
+      // All tiles share the view, so nothing may stay behind on it.
       interaction.view?.removeInteraction(interaction)
     }
   }

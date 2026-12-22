@@ -75,13 +75,13 @@ private struct LibraryContent: View {
             EmptyFavoritesView {
               store.send(.grid(.showAllButtonTapped))
             }
+            .padding(.bottom, LibraryGrid.bottomMargin)
           } else {
             LibraryGrid(store: store)
           }
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .padding(.bottom, 24)
       }
       .scrollPosition($scrollPosition)
     }

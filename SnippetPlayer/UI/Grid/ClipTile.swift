@@ -22,6 +22,7 @@ struct ClipTile: View {
 
   var body: some View {
     Button {
+      guard !HoldMenuRecognizer.isTouchClosingMenu else { return }
       store.send(.grid(.clipTapped(clip.id)))
     } label: {
       VStack(alignment: .leading, spacing: 8) {

@@ -8,6 +8,8 @@ struct LibraryGrid: View {
 
   // MARK: Internal
 
+  static let bottomMargin = 24.0
+
   let store: StoreOf<AppFeature>
 
   var body: some View {
@@ -35,6 +37,8 @@ struct LibraryGrid: View {
       }
       .reorderable()
     }
+    // Inside the container, because a drop outside of it is cancelled.
+    .padding(.bottom, Self.bottomMargin)
     .reorderContainer(for: Cell.self) { difference in
       let target: MoveTarget =
         switch difference.destination.position {
