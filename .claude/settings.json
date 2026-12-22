@@ -13,7 +13,7 @@
           },
           {
             "type": "command",
-            "command": "xcodebuild test -quiet -scheme SnippetPlayer -destination 'platform=iOS Simulator,name=iPhone 17' -skipMacroValidation >&2 || exit 2",
+            "command": "xcodebuild test -quiet -scheme SnippetPlayer -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -skipMacroValidation >&2 || exit 2",
             "timeout": 600
           }
         ]

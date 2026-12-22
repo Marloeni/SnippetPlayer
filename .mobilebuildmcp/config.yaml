@@ -1,2 +1,13 @@
 schemaVersion: 1
-enabledWorkflows: ["simulator", "ui-automation"]
+enabledWorkflows:
+  - simulator
+  - ui-automation
+sessionDefaults:
+  projectPath: SnippetPlayer.xcodeproj
+  scheme: SnippetPlayer
+  simulatorName: iPhone 18 Pro
+  useLatestOS: true
+  bundleId: dev.snippetplayer.SnippetPlayer
+  extraArgs:
+    - -skipMacroValidation
+  simulatorPlatform: iOS Simulator

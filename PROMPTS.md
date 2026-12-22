@@ -4,7 +4,7 @@ Create the Xcode project and install the tools that are missing on this Computer
 
 Use the newest stable versions, except for SwiftFormat: it has to be the version Airbnb currently uses, because other releases may not support its rules.
 
-Turn on TCA's package trait for stricter deprecation warnings and treat warnings as errors, so outdated patterns don't get in. Test on the newest basic iPhone.
+Turn on TCA's package trait for stricter deprecation warnings and treat warnings as errors, so outdated patterns don't get in. Test on the newest iPhone.
 
 Don't build any features yet. You're done when the empty app opens in the simulator and one simple test passes.
 
