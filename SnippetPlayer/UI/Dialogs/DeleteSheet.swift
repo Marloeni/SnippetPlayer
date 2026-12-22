@@ -27,7 +27,6 @@ struct DeleteSheet: View {
 
           Text("This removes it from this app for good. Your original in Photos or Files is not touched.")
             .font(.subheadline)
-            .foregroundStyle(.secondary)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)

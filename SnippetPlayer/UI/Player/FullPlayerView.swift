@@ -18,6 +18,8 @@ struct FullPlayerView: View {
           PlayerContent(store: store, clip: clip)
         }
       }
+      // The keyboard only belongs to the rename alert, so the picture keeps its size.
+      .ignoresSafeArea(.keyboard)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
           Button("Close", systemImage: "chevron.down", action: close)
@@ -110,21 +112,47 @@ private struct PlayerContent: View {
 
 /// The clip's own colors, softened so that text stays readable.
 private struct PlayerBackground: View {
+
+  // MARK: Internal
+
   let clipID: UUID
 
   var body: some View {
     // The color takes the size of the screen, so the enlarged picture can't widen the layout.
     Color(.systemBackground)
       .overlay {
-        ClipPicture(id: clipID)
-          .blur(radius: 60, opaque: true)
-          .id(clipID)
-          .transition(.opacity)
+        ZStack {
+          // Stays solid below the new picture. Fading both would let the bright background through.
+          BlurredPicture(clipID: previousID ?? clipID)
+
+          BlurredPicture(clipID: clipID)
+            .id(clipID)
+            .transition(.asymmetric(insertion: .opacity, removal: .identity))
+        }
+        .animation(.smooth(duration: 0.8), value: clipID)
       }
       .overlay(.regularMaterial)
       .clipped()
       .ignoresSafeArea()
-      .animation(.smooth(duration: 0.8), value: clipID)
       .accessibilityHidden(true)
+      .onChange(of: clipID) { oldID, _ in
+        previousID = oldID
+      }
+  }
+
+  // MARK: Private
+
+  @State private var previousID: UUID?
+
+}
+
+// MARK: - BlurredPicture
+
+private struct BlurredPicture: View {
+  let clipID: UUID
+
+  var body: some View {
+    ClipPicture(id: clipID)
+      .blur(radius: 60, opaque: true)
   }
 }

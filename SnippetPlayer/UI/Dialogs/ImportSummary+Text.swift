@@ -21,7 +21,7 @@ extension ImportSummary {
 
     return reasons
       .map { failure, count in
-        reasons.count > 1 ? "\(count) × \(failure.reason)" : failure.reason
+        reasons.count > 1 ? "\(failure.reason) (\(count))" : failure.reason
       }
       .joined(separator: "\n")
   }
@@ -31,11 +31,11 @@ extension ImportSummary {
 extension ImportFailure {
   fileprivate var reason: String {
     switch self {
-    case .noSound: "No sound in the file."
-    case .unsupportedFormat: "The format isn't supported."
-    case .unavailable: "The file couldn't be loaded. Check your internet connection."
-    case .notEnoughSpace: "Not enough space on this iPhone."
-    case .unknown: "Something went wrong. Try again."
+    case .noSound: "No sound"
+    case .unsupportedFormat: "Unsupported format"
+    case .unavailable: "Couldn't be loaded, check your internet connection"
+    case .notEnoughSpace: "Not enough space on this iPhone"
+    case .unknown: "Something went wrong, try again"
     }
   }
 }
