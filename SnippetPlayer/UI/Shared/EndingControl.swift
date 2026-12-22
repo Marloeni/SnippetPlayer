@@ -137,7 +137,7 @@ extension EndingMode {
 extension UIColor {
   /// Raised above the track in both appearances, like the system's segmented control.
   fileprivate static let selectedChoice = UIColor { traits in
-    traits.userInterfaceStyle == .dark ? .systemGray2 : .white
+    traits.userInterfaceStyle == .dark ? .systemGray4 : .white
   }
 }
 
