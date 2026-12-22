@@ -7,7 +7,7 @@ struct AppView: View {
 
   // MARK: Internal
 
-  @Bindable var store: StoreOf<AppFeature>
+  let store: StoreOf<AppFeature>
 
   var body: some View {
     LibraryView(store: store, playerNamespace: namespace)
