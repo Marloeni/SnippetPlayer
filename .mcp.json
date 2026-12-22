@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "XcodeBuildMCP": {
+      "type": "stdio",
+      "command": "mobilebuildmcp",
+      "args": [
+        "mcp"
+      ],
+      "env": {}
+    }
+  }
+}

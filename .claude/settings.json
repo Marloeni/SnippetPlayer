@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "swiftformat --lint . >&2 || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "swiftlint lint --strict --quiet >&2 || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "xcodebuild test -quiet -scheme SnippetPlayer -destination 'platform=iOS Simulator,name=iPhone 17' -skipMacroValidation >&2 || exit 2",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}
