@@ -16,7 +16,7 @@ struct PlayerNameRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           Text(name ?? "Add Name")
             .font(.title3.weight(.semibold))
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
             .multilineTextAlignment(.leading)
 
           Image(systemName: "pencil")
