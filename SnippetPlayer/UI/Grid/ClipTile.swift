@@ -45,9 +45,14 @@ struct ClipTile: View {
         store.send(.player(.favoriteButtonTapped(clip.id)))
       }
     }
-    .contentShape([.contextMenuPreview, .dragPreview], previewShape)
+    .contentShape(.dragPreview, dragShape)
     .contextMenu {
       ClipMenu(clip: clip) { store.send(.player($0)) }
+    } preview: {
+      // With its own preview, the menu always opens below. It would open above the lower clips
+      // otherwise, and dragging towards a menu picks an item instead of moving the clip.
+      ClipPicture(id: clip.id)
+        .frame(width: 180, height: 240)
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(clip.name ?? "Snippet")
@@ -72,7 +77,7 @@ struct ClipTile: View {
   // MARK: Private
 
   /// Rounded less below a name, whose first letter would be cut off otherwise.
-  private var previewShape: UnevenRoundedRectangle {
+  private var dragShape: UnevenRoundedRectangle {
     let bottom = clip.name == nil ? TilePicture.cornerRadius : 8
     return UnevenRoundedRectangle(
       topLeadingRadius: TilePicture.cornerRadius,

@@ -100,14 +100,7 @@ private struct PlayerBar: View {
     }
     // Larger text would leave no room for the name between the picture and the buttons.
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-    .glassEffect(.readable.interactive(), in: .rect(cornerRadius: Self.cornerRadius))
-    .overlay {
-      // Without it, the bar has no visible edge on an empty background.
-      RoundedRectangle(cornerRadius: Self.cornerRadius)
-        .strokeBorder(.primary.opacity(0.1), lineWidth: 0.5)
-        .allowsHitTesting(false)
-    }
-    .shadow(color: .black.opacity(0.1), radius: 12, y: 4)
+    .floating(.readable.interactive(), cornerRadius: Self.cornerRadius)
     .matchedTransitionSource(id: PlayerTransition.id, in: playerNamespace) { source in
       source.clipShape(.rect(cornerRadius: Self.cornerRadius))
     }
@@ -203,7 +196,7 @@ private struct MoveMessage: View {
       .multilineTextAlignment(.center)
       .padding(.horizontal, 18)
       .padding(.vertical, 12)
-      .glassEffect(.readable, in: .rect(cornerRadius: 24))
+      .floating(.readable, cornerRadius: 24)
       .padding(.horizontal, 16)
       .fixedSize(horizontal: false, vertical: true)
       .onAppear {
@@ -221,5 +214,18 @@ extension Glass {
   /// Tinted, so text stays readable in front of any picture.
   fileprivate static var readable: Glass {
     .regular.tint(Color(uiColor: .systemBackground).opacity(0.6))
+  }
+}
+
+extension View {
+  /// Glass with a hairline and a shadow, because it has no visible edge on an empty background.
+  fileprivate func floating(_ glass: Glass, cornerRadius: CGFloat) -> some View {
+    glassEffect(glass, in: .rect(cornerRadius: cornerRadius))
+      .overlay {
+        RoundedRectangle(cornerRadius: cornerRadius)
+          .strokeBorder(.primary.opacity(0.1), lineWidth: 0.5)
+          .allowsHitTesting(false)
+      }
+      .shadow(color: .black.opacity(0.1), radius: 12, y: 4)
   }
 }
