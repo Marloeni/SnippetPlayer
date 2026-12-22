@@ -15,7 +15,8 @@ struct GainEnvelope: Equatable, Sendable {
     fadeInFrames = Int(Self.fadeIn * scale * sampleRate)
     fadeOutFrames = Int(Self.fadeOut * scale * sampleRate)
 
-    let decibels = min(max(Self.targetLoudness - loudness, -24), 12)
+    // The limiter behind the mixer catches the peaks of a boosted clip.
+    let decibels = min(max(Self.targetLoudness - loudness, -24), 24)
     level = loudness.isFinite ? Float(pow(10, decibels / 20)) : 1
   }
 
