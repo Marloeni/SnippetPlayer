@@ -17,7 +17,8 @@ struct PlaybackQueue: Equatable, Sendable {
   /// Clips already drawn in shuffle. Empty in the other modes.
   private(set) var upcoming = [UUID]()
 
-  /// Clips heard in shuffle, for going back. Empty in the other modes.
+  /// Clips heard in shuffle, for going back. Empty in the other modes. No clip follows itself, and
+  /// the last one is never the current one.
   private(set) var history = [UUID]()
 
   /// The clip that "next" loads.
@@ -44,15 +45,22 @@ struct PlaybackQueue: Equatable, Sendable {
   }
 
   /// Starts at the clip, or keeps it if it is already current, and plays on in the given view.
+  /// In shuffle, "previous" still leads back to what was heard before.
   mutating func start(
     _ id: UUID,
     scope: ClipScope,
     in clips: [Clip],
     using generator: inout some RandomNumberGenerator,
   ) {
+    guard id != currentID || scope != self.scope else { return }
+
+    if ending == .shuffle, let currentID {
+      history.append(currentID)
+    }
+
     self.scope = scope
     currentID = id
-    history = []
+    tidyHistory(in: clips)
     drawFirstRound(in: clips, using: &generator)
   }
 
@@ -66,8 +74,9 @@ struct PlaybackQueue: Equatable, Sendable {
     currentID = id
     guard ending == .shuffle else { return }
 
-    if let previousID, previousID != id {
-      history = Array((history + [previousID]).suffix(Self.historyLimit))
+    if let previousID {
+      history.append(previousID)
+      tidyHistory(in: clips)
     }
 
     upcoming.removeAll { $0 == id }
@@ -81,9 +90,9 @@ struct PlaybackQueue: Equatable, Sendable {
     currentID = target
     guard ending == .shuffle else { return }
     history.removeLast()
-    upcoming.removeAll { $0 == target || $0 == previousID }
 
-    if let previousID, clips.contains(where: { $0.id == previousID && scope.contains($0) }) {
+    if let previousID, members(of: clips).contains(previousID) {
+      upcoming.removeAll { $0 == previousID }
       upcoming.insert(previousID, at: 0)
     }
 
@@ -102,14 +111,15 @@ struct PlaybackQueue: Equatable, Sendable {
   }
 
   /// Applies imports, deletions and favorite changes to what comes next. The current clip stays,
-  /// unless it was deleted.
+  /// unless it was deleted. To play on after deleting it, advance to another clip first.
   mutating func reconcile(
     from old: [Clip],
     to new: [Clip],
     using generator: inout some RandomNumberGenerator,
   ) {
     if let id = currentID, !new.contains(where: { $0.id == id }) {
-      currentID = nil
+      clear()
+      return
     }
 
     guard ending == .shuffle else { return }
@@ -117,7 +127,7 @@ struct PlaybackQueue: Equatable, Sendable {
     let newMembers = members(of: new)
     let remaining = Set(newMembers)
     upcoming.removeAll { !remaining.contains($0) }
-    history.removeAll { !remaining.contains($0) }
+    tidyHistory(in: new)
 
     for id in newMembers where !oldMembers.contains(id) && id != currentID && !upcoming.contains(id) {
       // Never at the front, so the clip announced as "Up next" stays.
@@ -159,6 +169,22 @@ struct PlaybackQueue: Equatable, Sendable {
     return nil
   }
 
+  /// Drops clips that left the view, which can bring two plays of the same clip together.
+  private mutating func tidyHistory(in clips: [Clip]) {
+    let remaining = Set(members(of: clips))
+    var tidied = [UUID]()
+
+    for id in history where remaining.contains(id) && tidied.last != id {
+      tidied.append(id)
+    }
+
+    if let last = tidied.last, last == currentID {
+      tidied.removeLast()
+    }
+
+    history = tidied.suffix(Self.historyLimit)
+  }
+
   private mutating func drawFirstRound(
     in clips: [Clip],
     using generator: inout some RandomNumberGenerator,
@@ -176,7 +202,7 @@ struct PlaybackQueue: Equatable, Sendable {
   ) {
     guard ending == .shuffle, currentID != nil else { return }
 
-    if upcoming.isEmpty {
+    if upcoming.isEmpty || upcoming == [currentID] {
       upcoming = members(of: clips).shuffled(using: &generator)
     }
 

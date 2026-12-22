@@ -1,11 +1,15 @@
 import ComposableArchitecture
 import Foundation
+import OSLog
 
 // MARK: - AppFeature
 
 /// The whole app shares one library, so one feature owns it. Its parts are split into extensions.
 @Reducer
 struct AppFeature {
+
+  // MARK: Internal
+
   @ObservableState
   struct State: Equatable {
     /// Stays `false` until the library is read, so the empty state doesn't flash at launch.
@@ -93,12 +97,96 @@ struct AppFeature {
     case dismissed
   }
 
-  var body: some ReducerOf<Self> {
-    EmptyReducer()
+  enum CancelID: Hashable {
+    case loading
+    case playbackEvents
+    case remoteCommands
+    case moveMessage
   }
+
+  static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "SnippetPlayer", category: "AppFeature")
+
+  @Dependency(\.continuousClock) var continuousClock
+  @Dependency(\.date.now) var now
+  @Dependency(\.importer) var importer
+  @Dependency(\.library) var library
+  @Dependency(\.nowPlaying) var nowPlaying
+  @Dependency(\.playback) var playback
+  @Dependency(\.sequence) var sequence
+  @Dependency(\.uuid) var uuid
+  @Dependency(\.withRandomNumberGenerator) var withRandomNumberGenerator
+
+  /// The engine, the Lock Screen and the stored library follow the state, so no action can forget
+  /// to update them.
+  var body: some ReducerOf<Self> {
+    Reduce { state, action in
+      handle(action, &state)
+    }
+    .onChange(of: \.intent) { _, state in
+      .run { [intent = state.intent, number = sequence.next()] _ in
+        await playback.apply(intent, number)
+      }
+    }
+    .onChange(of: \.nowPlaying) { _, state in
+      .run { [info = state.nowPlaying, number = sequence.next()] _ in
+        await nowPlaying.update(info, number)
+      }
+    }
+    .onChange(of: \.stored) { old, state in
+      // The first value is what was just read.
+      guard old != nil, let stored = state.stored else { return .none }
+
+      return .run { [number = sequence.next()] _ in
+        try await library.save(stored, number)
+      } catch: { error, _ in
+        Self.logger.error("Saving the library failed: \(error)")
+      }
+    }
+  }
+
+  // MARK: Private
+
+  private func handle(_ action: Action, _ state: inout State) -> Effect<Action> {
+    switch action {
+    case .task:
+      return start(state)
+
+    case .loaded(let stored):
+      restore(stored, into: &state)
+      return .none
+
+    case .grid(let action):
+      return handleGrid(action, &state)
+
+    case .player(let action):
+      return handlePlayer(action, &state)
+
+    case .imports(let action):
+      return handleImports(action, &state)
+
+    case .dialog(let action):
+      handleDialog(action, &state)
+      return .none
+
+    case .playback(let event):
+      handlePlayback(event, &state)
+      return .none
+
+    case .remote(let command):
+      return handleRemote(command, &state)
+
+    case .moveMessageExpired:
+      state.isMoveMessageVisible = false
+      return .none
+    }
+  }
+
 }
 
 extension AppFeature.State {
+
+  // MARK: Internal
+
   var currentClip: Clip? {
     queue.currentID.flatMap { library[$0] }
   }
@@ -112,7 +200,50 @@ extension AppFeature.State {
     queue.automaticNext(in: library.clips).flatMap { library[$0] }
   }
 
+  /// What the engine should be doing.
+  var intent: PlaybackIntent {
+    PlaybackIntent(
+      current: playItem(currentClip, number: playNumber),
+      next: playItem(upNext, number: playNumber + 1),
+      isPlaying: isPlaying,
+      showsVideo: isPlayerPresented,
+    )
+  }
+
+  /// What the Lock Screen shows.
+  var nowPlaying: NowPlaying? {
+    currentClip.map { clip in
+      NowPlaying(
+        title: clip.name ?? "Snippet",
+        subtitle: "Snippet Player",
+        clipID: clip.id,
+        duration: clip.duration,
+        clock: clock,
+        isPlaying: isPlaying,
+      )
+    }
+  }
+
+  /// `nil` until the library is read, so an unread library is never overwritten.
+  var stored: StoredLibrary? {
+    guard isLoaded else { return nil }
+
+    return StoredLibrary(
+      clips: library.clips,
+      ending: queue.ending,
+      scope: queue.scope,
+      currentID: queue.currentID,
+    )
+  }
+
   var visibleItems: [LibraryItem] {
     library.visibleItems(in: filter)
   }
+
+  // MARK: Private
+
+  private func playItem(_ clip: Clip?, number: Int) -> PlayItem? {
+    clip.map { PlayItem(ref: PlayRef(number: number, clipID: $0.id), clip: $0) }
+  }
+
 }
