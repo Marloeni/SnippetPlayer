@@ -18,7 +18,8 @@ struct AppView: View {
           .clipDialogs(store: store, surface: .player)
           .navigationTransition(.zoom(sourceID: PlayerTransition.id, in: namespace))
       }
-      .task { await store.send(.task).finish() }
+      // Not tied to the view's lifetime: playback goes on if iOS removes the scene in the background.
+      .onAppear { store.send(.task) }
   }
 
   // MARK: Private
