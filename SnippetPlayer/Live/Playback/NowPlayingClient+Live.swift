@@ -45,11 +45,11 @@ private final class NowPlayingCenter {
     show(info)
 
     if artwork?.clipID != info.clipID {
-      let image = await Artwork.image(for: info.clipID)
+      let image = await LockScreenArtwork.image(for: info.clipID)
 
       // Another update may have been shown while the picture was loading.
       guard sequence == self.sequence else { return }
-      artwork = image.map { (info.clipID, Artwork.make($0)) }
+      artwork = image.map { (info.clipID, LockScreenArtwork.make($0)) }
 
       if artwork != nil {
         show(info)
@@ -83,10 +83,10 @@ private final class NowPlayingCenter {
 
 }
 
-// MARK: - Artwork
+// MARK: - LockScreenArtwork
 
 /// Not isolated, because the system asks for the picture on its own queue.
-private enum Artwork {
+private enum LockScreenArtwork {
   @concurrent
   static func image(for clipID: UUID) async -> UIImage? {
     let options: [CFString: Any] = [
