@@ -63,7 +63,12 @@ extension AppFeature {
     guard !state.library.isImporting else { return }
 
     if !state.runningImports.failures.isEmpty {
-      state.importSummary = state.runningImports
+      // An earlier message may still be waiting, for example behind an open picker.
+      let waiting = state.importSummary
+      state.importSummary = ImportSummary(
+        total: (waiting?.total ?? 0) + state.runningImports.total,
+        failures: (waiting?.failures ?? []) + state.runningImports.failures,
+      )
     }
 
     state.runningImports = ImportSummary(total: 0, failures: [])

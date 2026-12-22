@@ -39,7 +39,7 @@ private struct LibraryPreview: View {
   let store: StoreOf<AppFeature>
 
   var body: some View {
-    LibraryView(store: store, playerNamespace: namespace)
+    LibraryView(store: store, playerNamespace: namespace, picker: .constant(nil))
   }
 
   // MARK: Private

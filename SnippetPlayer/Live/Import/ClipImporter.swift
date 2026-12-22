@@ -17,6 +17,8 @@ struct ClipImporter: Sendable {
   func run(_ source: ImportSource, id: UUID) -> AsyncThrowingStream<ImportUpdate, any Error> {
     AsyncThrowingStream { continuation in
       let task = Task {
+        let backgroundTime = await BackgroundTime(for: "Import")
+
         do {
           let clip = try await makeClip(from: source, id: id) { continuation.yield(.progress($0)) }
 
@@ -29,6 +31,8 @@ struct ClipImporter: Sendable {
         } catch {
           continuation.finish(throwing: error)
         }
+
+        await backgroundTime.end()
       }
 
       continuation.onTermination = { _ in task.cancel() }

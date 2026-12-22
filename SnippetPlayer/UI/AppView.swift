@@ -10,8 +10,8 @@ struct AppView: View {
   let store: StoreOf<AppFeature>
 
   var body: some View {
-    LibraryView(store: store, playerNamespace: namespace)
-      .clipDialogs(store: store, surface: .library(isCovered: isPlayerOnScreen))
+    LibraryView(store: store, playerNamespace: namespace, picker: $picker)
+      .clipDialogs(store: store, surface: .library(isCovered: isPlayerOnScreen || picker != nil))
       .fullScreenCover(isPresented: isPlayerPresented, onDismiss: { isPlayerOnScreen = false }) {
         FullPlayerView(store: store)
           .onAppear { isPlayerOnScreen = true }
@@ -25,6 +25,7 @@ struct AppView: View {
   // MARK: Private
 
   @Namespace private var namespace
+  @State private var picker: ClipPicker?
 
   /// Stays `true` until the closing animation ends. UIKit crashes if a dialog opens before that.
   @State private var isPlayerOnScreen = false

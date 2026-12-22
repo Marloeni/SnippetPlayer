@@ -13,13 +13,15 @@ struct LibraryView: View {
   /// The player bar is the source of the zoom into the full player. See ``PlayerTransition``.
   let playerNamespace: Namespace.ID
 
+  @Binding var picker: ClipPicker?
+
   var body: some View {
     NavigationStack {
       LibraryContent(store: store, picker: $picker, scrollPosition: $scrollPosition)
         .navigationTitle(store.filter == .favorites ? "Favorites" : "Snippets")
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
-          if store.isLoaded, !store.library.items.isEmpty {
+          if !store.library.items.isEmpty {
             ToolbarItem(placement: .topBarTrailing) {
               FilterButton(store: store)
             }
@@ -27,9 +29,11 @@ struct LibraryView: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
           }
 
-          ToolbarItem(placement: .topBarTrailing) {
-            Menu("Add", systemImage: "plus") {
-              AddButtons(picker: $picker)
+          if store.isLoaded {
+            ToolbarItem(placement: .topBarTrailing) {
+              Menu("Add", systemImage: "plus") {
+                AddButtons(picker: $picker)
+              }
             }
           }
         }
@@ -40,7 +44,7 @@ struct LibraryView: View {
     .clipPickers($picker) { sources in
       store.send(.imports(.picked(sources)))
 
-      withAnimation {
+      withAnimation(reduceMotion ? nil : .default) {
         scrollPosition.scrollTo(edge: .top)
       }
     }
@@ -48,7 +52,7 @@ struct LibraryView: View {
 
   // MARK: Private
 
-  @State private var picker: ClipPicker?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var scrollPosition = ScrollPosition(edge: .top)
 
 }

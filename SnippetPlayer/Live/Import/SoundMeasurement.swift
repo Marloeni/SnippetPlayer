@@ -43,6 +43,11 @@ struct SoundMeasurement: Sendable {
     loudness = meter.integrated()
     let framesPerLevel = max(1, Double(length * channelCount) / Double(Self.levelCount))
     levels = energies.map { ($0 / framesPerLevel).squareRoot() }
+
+    // Damaged files can contain values that aren't numbers.
+    guard levels.allSatisfy(\.isFinite), loudness?.isFinite != false else {
+      throw ImportFailure.unsupportedFormat
+    }
   }
 
   // MARK: Internal

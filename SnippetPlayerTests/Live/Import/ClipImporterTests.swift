@@ -176,6 +176,25 @@ struct ClipImporterTests {
     await expectFailure(.unsupportedFormat, for: source)
   }
 
+  @Test(arguments: [Float.nan, .infinity])
+  func `a damaged sound file with impossible values fails as unsupported`(value: Float) async throws {
+    let source = temporary.url.appending(path: "damaged.wav")
+    try {
+      let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
+      let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 48000))
+      buffer.frameLength = 48000
+      let samples = try #require(buffer.floatChannelData)[0]
+      for index in 0..<48000 {
+        samples[index] = index == 20000 ? value : 0.2 * sin(Float(index) / 10)
+      }
+
+      try AVAudioFile(forWriting: source, settings: format.settings).write(from: buffer)
+    }()
+
+    await #expect(throws: ImportFailure.unsupportedFormat) { try await importClip(source) }
+    #expect(temporary.names(in: temporary.folders.staging).isEmpty)
+  }
+
   @Test
   func `a missing file fails as unavailable`() async {
     await expectFailure(.unavailable, for: temporary.url.appending(path: "missing.mp4"))

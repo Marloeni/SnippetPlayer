@@ -116,6 +116,28 @@ struct AppFeatureImportTests {
     await store.finish()
   }
 
+  @Test
+  func `a message that is still waiting includes later failures`() async {
+    let imports = Imports()
+    var state = AppFeature.State.loaded("a")
+    state.importSummary = ImportSummary(total: 3, failures: [.noSound])
+    let store = makeStore(state) { $0.importer = imports.client }
+    await store.send(.imports(.picked([source]))) {
+      $0.library.insertPlaceholders([UUID(0)])
+      $0.runningImports.total = 1
+    }
+
+    imports.fail(ImportFailure.unsupportedFormat, for: UUID(0))
+
+    await store.receive(\.imports.failed) {
+      $0.library.remove(UUID(0))
+      $0.runningImports.total = 0
+      $0.importSummary = ImportSummary(total: 4, failures: [.noSound, .unsupportedFormat])
+    }
+
+    await store.finish()
+  }
+
   @Test(arguments: [true, false])
   func `an import that ends without a result counts as failed`(isCancelled: Bool) async {
     let imports = Imports()

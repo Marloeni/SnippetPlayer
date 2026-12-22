@@ -62,8 +62,13 @@ private struct LoadedPicture: View {
     .frame(width: size.width, height: size.height)
     .clipped()
     .task(id: request) {
-      guard PictureCache.shared[request] == nil, let image = await request.load() else { return }
-      PictureCache.shared[request] = image
+      var image = PictureCache.shared[request]
+      if image == nil {
+        image = await request.load()
+        PictureCache.shared[request] = image
+      }
+
+      guard let image else { return }
       guard !Task.isCancelled else { return }
       loaded = (request, image)
     }
