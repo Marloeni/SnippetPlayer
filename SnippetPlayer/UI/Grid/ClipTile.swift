@@ -46,14 +46,7 @@ struct ClipTile: View {
       }
     }
     .contentShape(.dragPreview, dragShape)
-    .contextMenu {
-      ClipMenu(clip: clip) { store.send(.player($0)) }
-    } preview: {
-      // With its own preview, the menu always opens below. It would open above the lower clips
-      // otherwise, and dragging towards a menu picks an item instead of moving the clip.
-      ClipPicture(id: clip.id)
-        .frame(width: 180, height: 240)
-    }
+    .gesture(HoldMenu { ClipMenu(clip: clip) { store.send(.player($0)) }.actions })
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(clip.name ?? "Snippet")
     .accessibilityValue(accessibilityValue)
