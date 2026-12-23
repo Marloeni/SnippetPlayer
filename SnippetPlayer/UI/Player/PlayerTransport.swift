@@ -4,29 +4,44 @@ import SwiftUI
 
 struct PlayerTransport: View {
   let isPlaying: Bool
+  let isShuffled: Bool
+  let repeatsOne: Bool
   let send: (AppFeature.Player) -> Void
 
   var body: some View {
-    HStack(spacing: 36) {
+    HStack(spacing: 0) {
+      ToggleButton.shuffle(isOn: isShuffled, style: .plain) { send(.shuffleButtonTapped) }
+
+      Spacer(minLength: 0)
+
       Button("Previous", systemImage: "backward.end.fill") {
         send(.previousButtonTapped)
       }
       .font(.system(size: 30))
+      .buttonStyle(TransportButtonStyle())
+
+      Spacer(minLength: 0)
 
       Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
         send(.playPauseButtonTapped)
       }
       .font(.system(size: 46))
       .contentTransition(.symbolEffect(.replace.offUp))
+      .buttonStyle(TransportButtonStyle())
+
+      Spacer(minLength: 0)
 
       Button("Next", systemImage: "forward.end.fill") {
         send(.nextButtonTapped)
       }
       .font(.system(size: 30))
+      .buttonStyle(TransportButtonStyle())
+
+      Spacer(minLength: 0)
+
+      ToggleButton.repeatOne(isOn: repeatsOne) { send(.repeatButtonTapped) }
     }
     .labelStyle(.iconOnly)
-    .buttonStyle(TransportButtonStyle())
-    .frame(maxWidth: .infinity)
   }
 }
 

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The name, which opens renaming, and the favorite button.
+/// The name, which opens renaming, and the favorite button. The pencil only invites to add a name,
+/// because an existing one is rarely changed. The ••• button offers that, too.
 struct PlayerNameRow: View {
 
   // MARK: Internal
@@ -19,9 +20,11 @@ struct PlayerNameRow: View {
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
             .multilineTextAlignment(.leading)
 
-          Image(systemName: "pencil")
-            .font(.body.weight(.semibold))
-            .foregroundStyle(.secondary)
+          if name == nil {
+            Image(systemName: "pencil")
+              .font(.body.weight(.semibold))
+              .foregroundStyle(.secondary)
+          }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(.rect)

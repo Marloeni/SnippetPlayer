@@ -7,6 +7,9 @@ struct ClipMenu: View {
   // MARK: Internal
 
   let clip: Clip
+
+  /// Left out where a favorite button is already beside the menu.
+  var includesFavorite = true
   let send: (AppFeature.Player) -> Void
 
   var body: some View {
@@ -40,12 +43,13 @@ struct ClipMenu: View {
   }
 
   private var items: [Item] {
-    [
-      Item(
-        title: clip.isFavorite ? "Remove from Favorites" : "Favorite",
-        symbol: clip.isFavorite ? "heart.slash" : "heart",
-        action: .favoriteButtonTapped(clip.id),
-      ),
+    let favorite = Item(
+      title: clip.isFavorite ? "Remove from Favorites" : "Favorite",
+      symbol: clip.isFavorite ? "heart.slash" : "heart",
+      action: .favoriteButtonTapped(clip.id),
+    )
+
+    return (includesFavorite ? [favorite] : []) + [
       Item(title: "Rename", symbol: "pencil", action: .renameButtonTapped(clip.id)),
       Item(title: "Delete", symbol: "trash", isDestructive: true, action: .deleteButtonTapped(clip.id)),
     ]

@@ -17,9 +17,8 @@ Items marked *(default)* were not discussed in the interview. They are sensible 
 There is one main screen, a two-column grid of large portrait pictures. The full player opens on top of it.
 
 ```
- Snippets                 ♡  +
- When a snippet ends
- [ → Play next | ↻ Repeat it | ⤨ Shuffle ]
+ Snippets                    +
+ [ ⤨ ]  [ ♡ Favorites ]
  ┌──────────┐  ┌══════════┐
  │          │  ║          ║   playing: outline
  │          │  ║      ılı ║   and sound bars
@@ -28,7 +27,7 @@ There is one main screen, a two-column grid of large portrait pictures. The full
  ┌──────────┐  ┌──────────┐
  │          │  │          │
  ┌────────────────────────────┐
- │ ▣  Forest one       ❚❚  ▶▶ │
+ │ ▣  Forest one  ◀◀ ❚❚ ▶▶ ↻  │
  │    Up next ▣               │
  └────────────────────────────┘
 ```
@@ -42,15 +41,20 @@ There is one main screen, a two-column grid of large portrait pictures. The full
 
 ### Making the playing order obvious
 
-People must understand that clips play one after the other, even though they are in a grid. These cues are required:
+People must understand that clips play one after the other, even though they are in a grid. Playing the next clip is simply what happens, so there is no setting for it. These cues are required:
 
-1. Above the grid, a control labelled **"When a snippet ends"** offers three visible choices: **Play next** (initial setting), **Repeat it** and **Shuffle**. The label must stay, because "Play next" alone can be read as "add to the queue".
-2. The playing clip has an outline and moving sound bars, which move on to each new clip.
-3. The player bar shows "Up next" with a picture of the clip that will really follow, also in shuffle. It is a label, separate from the skip button. With Repeat it, it is replaced by a repeat symbol *(default)*.
+1. The playing clip has an outline and moving sound bars, which move on to each new clip.
+2. The player bar shows "Up next" with a picture of the clip that will really follow, also in shuffle. It is a label, separate from the skip button. With Repeat, it reads "Repeats".
 
 There is no "Play All" button, because it suggests that tapping a clip plays only that clip. To hear everything, tap the first clip. There are no position numbers on the pictures.
 
-See [Grid test](#grid-test) for the evidence behind this.
+### Shuffle and Repeat
+
+- They are two separate switches, as in other music apps. When on, a button is filled with the accent color.
+- **Shuffle** is at the head of the grid and in the full player, not in the player bar, because two of them on one screen confused testers. It needs no text.
+- **Repeat** is in the player bar and the full player, and needs no text. Its symbol only shows a "1" when it is on, because testers otherwise thought it already was.
+
+See [Grid test](#grid-test) for the evidence behind the playing order. It was done with an earlier control that named what happens when a snippet ends.
 
 ### Actions
 
@@ -70,12 +74,12 @@ Example: the full order is A, b, C, d, E, and the favorites are A, C, E. Moving 
 
 ### Favorites filter
 
-- The heart in the toolbar switches between all clips and favorites. When on, it is filled and the title reads "Favorites".
+- "♡ Favorites" beside Shuffle at the head of the grid switches between all clips and favorites. When on, it is filled and the title reads "Favorites". It keeps its text, because a heart alone looks like the hearts on the clips.
 - With no favorites, the filtered grid says to go back to all snippets and tap the heart on the ones you like, with a "Show All Snippets" button.
 
 ### Empty state
 
-With no clips, the screen shows one sentence about what the app does and the buttons "Add from Photos" and "Add from Files". The "When a snippet ends" control and the filter are hidden *(default)*.
+With no clips, the screen shows one sentence about what the app does and the buttons "Add from Photos" and "Add from Files". Shuffle and the filter are hidden *(default)*.
 
 ## Import
 
@@ -94,13 +98,14 @@ With no clips, the screen shows one sentence about what the app does and the but
 
 ### What plays next
 
-- With **Play next**, the following clip starts automatically, left to right and row by row. After the last one, the list starts over.
+- The following clip starts automatically, left to right and row by row. After the last one, the list starts over.
 - Playback covers the view it was started from: all clips, or only favorites. Switching the filter does not affect it until the user taps a clip *(default)*.
 - New order, imports, deletions and favorite changes apply to what plays next, without interrupting the current clip *(default)*.
-- With **Repeat it**, the same clip plays again. Skipping still changes the clip, and the new one then repeats *(default)*.
+- With **Repeat**, the same clip plays again. Skipping still changes the clip, and the new one then repeats *(default)*.
 - With **Shuffle**, every clip plays once in random order before reshuffling, and never twice in a row if there is more than one. Tapping a clip starts there and continues randomly *(default)*.
-- Exactly one of the three is active. Changing it does not interrupt the current clip or start playback; it only affects what follows *(default)*.
-- **Previous** restarts the clip after its first 3 seconds, and otherwise goes back one clip *(default)*.
+- With both on, the clip repeats, and skipping leads to a random one.
+- Switching either does not interrupt the current clip or start playback; it only affects what follows *(default)*.
+- **Previous** restarts the clip after its first 3 seconds, and otherwise goes back one clip *(default)*. At the first clip there is nothing before it, so it restarts the clip.
 
 ### Sound
 
@@ -112,14 +117,14 @@ With no clips, the screen shows one sentence about what the app does and the but
 
 ### Player bar
 
-The bar shows the current clip's picture, its name if it has one, "Up next", play/pause and skip. While only favorites are playing, "Up next" reads "♥ Only favorites · Next". The bar is visible whenever a clip is loaded. Tapping it opens the full player.
+The bar shows the current clip's picture, its name if it has one, "Up next", previous, play/pause, next and Repeat. All buttons are always there, also with a single clip. While only favorites are playing, "Up next" reads "♥ Only favorites · Next", or "♥ Up next" where that does not fit. The bar is visible whenever a clip is loaded. Tapping it opens the full player.
 
 ### Full player
 
 - Video clips show the moving video in full, without cropping. Audio clips show their artwork.
-- The name is a button that opens renaming. Without a name it reads "Add Name" with a pencil.
-- A ••• button offers the same menu as a long press in the grid, including Delete.
-- Controls: progress with seeking, previous, play/pause, next, favorite, and the same "When a snippet ends" control as in the grid.
+- The name is a button that opens renaming. Without a name it reads "Add Name" with a pencil. A name has no pencil.
+- A ••• button offers Rename and Delete. Favorite is left out, because its button is already visible.
+- Controls: progress with seeking, Shuffle, previous, play/pause, next, Repeat, and favorite.
 - Next and previous use the skip symbols with a bar (`forward.end.fill`, `backward.end.fill`) everywhere in the app, because plain double arrows can be read as fast-forward.
 - Swiping down closes it, and playback continues.
 
@@ -132,7 +137,7 @@ The bar shows the current clip's picture, its name if it has one, "Up next", pla
 
 ### Reopening the app
 
-After a full restart, the player bar shows the last clip, paused at its beginning. The "When a snippet ends" choice and the view it was playing from are kept. If no clips are left, there is no player bar.
+After a full restart, the player bar shows the last clip, paused at its beginning. Shuffle, Repeat and the view it was playing from are kept. If no clips are left, there is no player bar.
 
 ## Data
 
@@ -166,7 +171,7 @@ Reducer tests cover:
 
 - importing on top, importing the same clip twice, and partly failed imports
 - reordering in both views, including the example above and moves to the start and end
-- next, previous, end of list, each "When a snippet ends" choice, changing it during playback, and playback from favorites
+- next, previous, end of list, Shuffle and Repeat, alone and together, switching them during playback, and playback from favorites
 - deleting the playing clip, the last clip, and a clip that is up next
 - restoring the last clip and settings
 
@@ -211,9 +216,11 @@ The three choices were chosen because they are as clear as the menu about the or
 
 AI testers only approximate people, and the numbers are useful for comparing designs, not as real success rates.
 
+On 2026-12-23 the control was removed at the owner's request, in favor of the Shuffle and Repeat switches of other music apps. The test of the finished app below shows whether the order is still understood.
+
 ### Repeating it on the finished app
 
-1. Take one screenshot with a clip loaded but paused, and one with a clip playing, both set to Play next.
+1. Take one screenshot with a clip loaded but paused, and one with a clip playing, both with Shuffle and Repeat off.
 2. Show each to at least four testers who know nothing about the app. Ask them to list what might happen, with probabilities, if they tap a clip (or leave the playing one alone) and put the phone down for five minutes. Do not mention order or lists.
 3. It passes if continuing with the following clips is the most likely outcome for every tester, and averages at least 70%.
 
