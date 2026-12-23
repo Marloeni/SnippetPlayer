@@ -40,12 +40,3 @@ enum ClipScope: String, Codable, Sendable {
     self == .all || clip.isFavorite
   }
 }
-
-// MARK: - EndingMode
-
-/// What happens when a snippet ends. Exactly one is active.
-enum EndingMode: String, Codable, CaseIterable, Sendable {
-  case playNext
-  case repeatOne
-  case shuffle
-}

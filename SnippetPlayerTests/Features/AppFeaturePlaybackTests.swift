@@ -26,15 +26,31 @@ struct AppFeaturePlaybackTests {
 
   @Test
   func `repeats as a new play-through`() async {
-    let store = makeStore(.loaded("abc", current: "b", isPlaying: true, ending: .repeatOne))
+    let store = makeStore(.loaded("abc", current: "b", isPlaying: true, repeatsOne: true))
     await store.send(.playback(.advanced(PlayRef(1, "b")))) { $0.expectLoaded("b", number: 1) }
     #expect(store.state.intent.next?.ref == PlayRef(2, "b"))
     await store.finish()
   }
 
-  @Test(arguments: [EndingMode.playNext, .shuffle])
-  func `favorites continue with favorites`(ending: EndingMode) async {
-    let store = makeStore(.loaded("AbCdE", current: "A", isPlaying: true, scope: .favorites, ending: ending))
+  @Test
+  func `repeating in shuffle keeps what next leads to`() async {
+    let store = makeStore(.loaded("abcde", current: "b", isPlaying: true, isShuffled: true, repeatsOne: true))
+    let upcoming = store.state.queue.upcoming
+
+    await store.send(.playback(.advanced(PlayRef(1, "b")))) { $0.expectLoaded("b", number: 1) }
+    await store.send(.playback(.finished(PlayRef(1, "b")))) { $0.expectLoaded("b", number: 2) }
+    #expect(store.state.queue.upcoming == upcoming)
+
+    store.exhaustivity = .off
+    await store.send(.player(.nextButtonTapped))
+    #expect(store.state.queue.currentID == upcoming.first)
+    #expect(store.state.upNext == store.state.currentClip)
+    await store.finish()
+  }
+
+  @Test(arguments: [false, true])
+  func `favorites continue with favorites`(isShuffled: Bool) async {
+    let store = makeStore(.loaded("AbCdE", current: "A", isPlaying: true, scope: .favorites, isShuffled: isShuffled))
     store.exhaustivity = .off
     var heard: Set<Character> = ["A"]
 
@@ -51,7 +67,7 @@ struct AppFeaturePlaybackTests {
 
   @Test(arguments: 0..<10)
   func `shuffle always plays what up next showed`(seed: UInt64) async {
-    let store = makeStore(.loaded("abcde", current: "a", isPlaying: true, ending: .shuffle)) {
+    let store = makeStore(.loaded("abcde", current: "a", isPlaying: true, isShuffled: true)) {
       $0.withRandomNumberGenerator = WithRandomNumberGenerator(SeededGenerator(seed: seed))
     }
 
@@ -143,16 +159,16 @@ struct AppFeaturePlaybackTests {
     await store.finish()
   }
 
-  @Test(arguments: [EndingMode.playNext, .repeatOne])
-  func `removing the last heart keeps the clip and goes on with all clips`(ending: EndingMode) async {
-    let store = makeStore(.loaded("aBc", current: "B", isPlaying: true, scope: .favorites, ending: ending))
+  @Test(arguments: [false, true])
+  func `removing the last heart keeps the clip and goes on with all clips`(repeatsOne: Bool) async {
+    let store = makeStore(.loaded("aBc", current: "B", isPlaying: true, scope: .favorites, repeatsOne: repeatsOne))
     await store.send(.player(.favoriteButtonTapped(.letter("B")))) {
       $0.library.toggleFavorite(.letter("B"))
       $0.queue.expectAllClips()
     }
 
     #expect(store.state.isPlaying)
-    #expect(store.state.nextLetter == (ending == .repeatOne ? "B" : "c"))
+    #expect(store.state.nextLetter == (repeatsOne ? "B" : "c"))
     await store.send(.player(.nextButtonTapped)) { $0.expectLoaded("c", number: 1) }
 
     // A new favorite doesn't bring the old view back.
@@ -289,8 +305,9 @@ struct AppFeaturePlaybackTests {
         #expect(store.state.isPlaying)
 
       case 6:
-        await store.send(.player(.endingSelected(EndingMode.allCases.randomElement(using: &dice) ?? .shuffle)))
+        await store.send(.player(Bool.random(using: &dice) ? .shuffleButtonTapped : .repeatButtonTapped))
         #expect(store.state.currentRef == before.currentRef)
+        #expect(store.state.isPlaying == before.isPlaying)
 
       case 7:
         await store.send(.player(.favoriteButtonTapped(id)))
@@ -345,7 +362,7 @@ struct AppFeaturePlaybackTests {
     #expect(state.intent.next.map { $0.ref.number == state.playNumber + 1 } ?? true)
     #expect(Set(state.queue.upcoming).isSubset(of: members))
 
-    if state.queue.ending != .repeatOne, let next = state.upNext {
+    if !state.queue.repeatsOne, let next = state.upNext {
       #expect(members.contains(next.id))
       #expect(next.id != state.currentClip?.id || members.count == 1)
     }

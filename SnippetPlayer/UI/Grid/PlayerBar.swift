@@ -70,7 +70,7 @@ private struct PlayerBar: View {
                 .lineLimit(1)
             }
 
-            WhatFollows(ending: store.queue.ending, scope: store.queue.scope, clipID: store.upNext?.id)
+            WhatFollows(repeatsOne: store.queue.repeatsOne, scope: store.queue.scope, clipID: store.upNext?.id)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -111,7 +111,7 @@ private struct PlayerBar: View {
   private static let cornerRadius = 22.0
 
   private var accessibilityValue: String {
-    guard store.queue.ending != .repeatOne else { return "Repeats" }
+    guard !store.queue.repeatsOne else { return "Repeats" }
     guard let next = store.upNext else { return "" }
     let start = store.queue.scope == .favorites ? "Only favorites, next" : "Up next"
     return "\(start): \(next.name ?? "Snippet")"
@@ -126,13 +126,13 @@ private struct WhatFollows: View {
 
   // MARK: Internal
 
-  let ending: EndingMode
+  let repeatsOne: Bool
   let scope: ClipScope
   let clipID: UUID?
 
   var body: some View {
     HStack(spacing: 6) {
-      if ending == .repeatOne {
+      if repeatsOne {
         Image(systemName: "repeat")
       } else if let clipID {
         label

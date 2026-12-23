@@ -94,7 +94,8 @@ extension AppFeature.State {
     current: Character? = nil,
     isPlaying: Bool = false,
     scope: ClipScope = .all,
-    ending: EndingMode = .playNext,
+    isShuffled: Bool = false,
+    repeatsOne: Bool = false,
     filter: ClipScope = .all,
   ) -> Self {
     var state = Self()
@@ -104,7 +105,8 @@ extension AppFeature.State {
     state.filter = filter
 
     var generator = SeededGenerator(seed: 7)
-    state.queue.setEnding(ending, in: state.library.clips, using: &generator)
+    state.queue.setRepeatsOne(repeatsOne)
+    state.queue.setShuffled(isShuffled, in: state.library.clips, using: &generator)
 
     if let current {
       state.queue.start(.letter(current), scope: scope, in: state.library.clips, using: &generator)
@@ -119,12 +121,6 @@ extension AppFeature.State {
     queue.start(.letter(letter), scope: scope ?? queue.scope, in: [], using: &generator)
     playNumber = number
     clock = .zero
-  }
-
-  /// Expects another choice, outside of shuffle.
-  mutating func expectEnding(_ ending: EndingMode) {
-    var generator = SeededGenerator(seed: 0)
-    queue.setEnding(ending, in: [], using: &generator)
   }
 }
 

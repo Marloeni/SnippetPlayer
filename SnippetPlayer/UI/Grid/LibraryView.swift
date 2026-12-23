@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - LibraryView
 
-/// The main screen: title bar, "When a snippet ends", grid, player bar and empty states.
+/// The main screen: title bar, grid, player bar and empty states.
 struct LibraryView: View {
 
   // MARK: Internal
@@ -73,8 +73,6 @@ private struct LibraryContent: View {
     } else {
       ScrollView {
         VStack(spacing: 20) {
-          EndingControl(selection: store.queue.ending) { store.send(.player(.endingSelected($0))) }
-
           if store.visibleItems.isEmpty {
             EmptyFavoritesView {
               store.send(.grid(.showAllButtonTapped))

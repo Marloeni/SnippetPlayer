@@ -39,7 +39,8 @@ extension AppFeature {
     }
 
     changeQueue(&state) { queue, clips, generator in
-      queue.setEnding(stored.ending, in: clips, using: &generator)
+      queue.setRepeatsOne(stored.repeatsOne)
+      queue.setShuffled(stored.isShuffled, in: clips, using: &generator)
 
       if let currentID {
         queue.start(currentID, scope: scope, in: clips, using: &generator)

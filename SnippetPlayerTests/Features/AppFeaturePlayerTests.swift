@@ -28,11 +28,31 @@ struct AppFeaturePlayerTests {
 
   @Test(arguments: [0, 3.0])
   func `previous goes back within the first 3 seconds`(position: TimeInterval) async {
-    var state = AppFeature.State.loaded("abc", current: "a", isPlaying: true)
+    var state = AppFeature.State.loaded("abc", current: "b", isPlaying: true)
     state.clock = .playing(at: position)
     let store = makeStore(state)
-    await store.send(.player(.previousButtonTapped)) { $0.expectLoaded("c", number: 1) }
+    await store.send(.player(.previousButtonTapped)) { $0.expectLoaded("a", number: 1) }
     await store.finish()
+  }
+
+  @Test(arguments: [
+    ("abc", "a", ClipScope.all),
+    ("a", "a", .all),
+    ("aBcD", "B", .favorites),
+  ] as [(String, Character, ClipScope)])
+  func `previous restarts the first clip of the view`(
+    letters: String,
+    current: Character,
+    scope: ClipScope,
+  ) async {
+    var state = AppFeature.State.loaded(letters, current: current, isPlaying: true, scope: scope)
+    state.clock = .playing(at: 1)
+    let calls = ClientCalls()
+    let store = makeStore(state, calls: calls)
+    await store.send(.player(.previousButtonTapped)) { $0.clock = .playing(at: 0) }
+    await store.finish()
+    #expect(calls.seeks.value == [ClientCalls.Seek(ref: PlayRef(0, current), position: 0)])
+    #expect(calls.intents.value.isEmpty)
   }
 
   @Test
@@ -53,7 +73,7 @@ struct AppFeaturePlayerTests {
   @Test
   func `previous restarts the clip when shuffle has nothing to go back to`() async {
     let calls = ClientCalls()
-    let store = makeStore(.loaded("abc", current: "b", ending: .shuffle), calls: calls)
+    let store = makeStore(.loaded("abc", current: "b", isShuffled: true), calls: calls)
     await store.send(.player(.previousButtonTapped)) { $0.clock = .paused(at: 0) }
     await store.finish()
     #expect(calls.seeks.value.map(\.position) == [0])
@@ -63,8 +83,9 @@ struct AppFeaturePlayerTests {
   func `next and previous stay in favorites`() async {
     let store = makeStore(.loaded("AbCdE", current: "C", isPlaying: true, scope: .favorites))
     await store.send(.player(.nextButtonTapped)) { $0.expectLoaded("E", number: 1) }
-    await store.send(.player(.nextButtonTapped)) { $0.expectLoaded("A", number: 2) }
-    await store.send(.player(.previousButtonTapped)) { $0.expectLoaded("E", number: 3) }
+    await store.send(.player(.previousButtonTapped)) { $0.expectLoaded("C", number: 2) }
+    await store.send(.player(.nextButtonTapped)) { $0.expectLoaded("E", number: 3) }
+    await store.send(.player(.nextButtonTapped)) { $0.expectLoaded("A", number: 4) }
     await store.finish()
   }
 
@@ -88,49 +109,90 @@ struct AppFeaturePlayerTests {
   }
 
   @Test
-  func `changing the choice affects only what follows`() async {
+  func `repeat changes only what follows on its own`() async {
     let calls = ClientCalls()
     let store = makeStore(.loaded("abc", current: "a", isPlaying: true), calls: calls)
     let current = store.state.intent.current
 
-    await store.send(.player(.endingSelected(.repeatOne))) { $0.expectEnding(.repeatOne) }
+    await store.send(.player(.repeatButtonTapped)) { $0.queue.setRepeatsOne(true) }
     #expect(store.state.intent.next?.ref == PlayRef(1, "a"))
-
-    await store.send(.player(.endingSelected(.playNext))) { $0.expectEnding(.playNext) }
-    #expect(store.state.nextLetter == "b")
-
-    store.exhaustivity = .off
-    await store.send(.player(.endingSelected(.shuffle)))
-    #expect(Set(store.state.queue.upcoming.letters) == ["b", "c"])
-    #expect(store.state.upNext?.id == store.state.queue.upcoming.first)
-    #expect(store.state.isPlaying)
-
     await store.finish()
+    #expect(calls.saved?.repeatsOne == true)
+
+    await store.send(.player(.repeatButtonTapped)) { $0.queue.setRepeatsOne(false) }
+    #expect(store.state.intent.next?.ref == PlayRef(1, "b"))
+    await store.finish()
+    #expect(calls.saved?.repeatsOne == false)
     #expect(calls.intents.value.allSatisfy { $0.value.current == current && $0.value.isPlaying })
-    #expect(calls.saved?.ending == .shuffle)
   }
 
-  @Test(arguments: EndingMode.allCases)
-  func `choosing never starts playback`(ending: EndingMode) async {
+  @Test
+  func `shuffle changes only what follows`() async {
+    let calls = ClientCalls()
+    let store = makeStore(.loaded("abc", current: "a", isPlaying: true), calls: calls)
+    let current = store.state.intent.current
+    let inOrder = store.state.queue
+
+    // The order is random, so it can't be expected exactly.
+    store.exhaustivity = .off
+    await store.send(.player(.shuffleButtonTapped))
+    store.exhaustivity = .on
+    #expect(store.state.queue.isShuffled)
+    #expect(Set(store.state.queue.upcoming.letters) == ["b", "c"])
+    #expect(store.state.upNext?.id == store.state.queue.upcoming.first)
+    await store.finish()
+    #expect(calls.saved?.isShuffled == true)
+
+    await store.send(.player(.shuffleButtonTapped)) { $0.queue = inOrder }
+    await store.finish()
+    #expect(calls.saved?.isShuffled == false)
+    #expect(calls.intents.value.allSatisfy { $0.value.current == current && $0.value.isPlaying })
+  }
+
+  @Test
+  func `shuffle and repeat are independent`() async {
+    let store = makeStore(.loaded("abcde", current: "a", isShuffled: true))
+    let upcoming = store.state.queue.upcoming
+
+    await store.send(.player(.repeatButtonTapped)) { $0.queue.setRepeatsOne(true) }
+    #expect(store.state.queue.isShuffled)
+    #expect(store.state.queue.upcoming == upcoming)
+
+    store.exhaustivity = .off
+    await store.send(.player(.shuffleButtonTapped))
+    #expect(!store.state.queue.isShuffled)
+    #expect(store.state.queue.repeatsOne)
+    #expect(store.state.nextLetter == "a")
+    await store.finish()
+  }
+
+  @Test(arguments: [AppFeature.Player.shuffleButtonTapped, .repeatButtonTapped])
+  func `shuffle and repeat never start playback`(button: AppFeature.Player) async {
     let store = makeStore(.loaded("abc", current: "a"))
     store.exhaustivity = .off
-    await store.send(.player(.endingSelected(ending)))
-    #expect(!store.state.isPlaying)
-    #expect(store.state.currentRef == PlayRef(0, "a"))
+
+    for _ in 0..<2 {
+      await store.send(.player(button))
+      #expect(!store.state.isPlaying)
+      #expect(store.state.currentRef == PlayRef(0, "a"))
+    }
+
     await store.finish()
   }
 
   @Test
   func `skipping while repeating changes the clip, which then repeats`() async {
-    let store = makeStore(.loaded("abc", current: "a", isPlaying: true, ending: .repeatOne))
+    let store = makeStore(.loaded("abc", current: "a", isPlaying: true, repeatsOne: true))
     await store.send(.player(.nextButtonTapped)) { $0.expectLoaded("b", number: 1) }
     #expect(store.state.intent.next?.ref == PlayRef(2, "b"))
+    await store.send(.player(.previousButtonTapped)) { $0.expectLoaded("a", number: 2) }
+    #expect(store.state.intent.next?.ref == PlayRef(3, "a"))
     await store.finish()
   }
 
   @Test
   func `skipping in shuffle plays what is up next, and previous returns`() async {
-    let store = makeStore(.loaded("abcde", current: "a", isPlaying: true, ending: .shuffle))
+    let store = makeStore(.loaded("abcde", current: "a", isPlaying: true, isShuffled: true))
     store.exhaustivity = .off
     var heard: [Character?] = ["a"]
 
@@ -262,7 +324,7 @@ struct AppFeaturePlayerTests {
 
   @Test
   func `deleting the repeating clip moves on`() async {
-    let store = makeStore(.loaded("abc", current: "a", isPlaying: true, ending: .repeatOne))
+    let store = makeStore(.loaded("abc", current: "a", isPlaying: true, repeatsOne: true))
     await delete("a", in: store) {
       $0.expectLoaded("b", number: 1)
       $0.library.remove(.letter("a"))
@@ -280,7 +342,7 @@ struct AppFeaturePlayerTests {
 
   @Test
   func `deleting in shuffle plays what was announced`() async {
-    let store = makeStore(.loaded("abcd", current: "a", isPlaying: true, ending: .shuffle))
+    let store = makeStore(.loaded("abcd", current: "a", isPlaying: true, isShuffled: true))
     store.exhaustivity = .off
     let announced = store.state.nextLetter
     await store.send(.player(.deleteButtonTapped(.letter("a"))))
@@ -321,8 +383,8 @@ struct AppFeaturePlayerTests {
     #expect(calls.saved?.currentID == nil)
   }
 
-  @Test(arguments: [EndingMode.playNext, .repeatOne], [true, false])
-  func `deleting the only favorite goes on with all clips`(ending: EndingMode, isPlaying: Bool) async {
+  @Test(arguments: [false, true], [true, false])
+  func `deleting the only favorite goes on with all clips`(repeatsOne: Bool, isPlaying: Bool) async {
     let calls = ClientCalls()
 
     let state = AppFeature.State.loaded(
@@ -330,7 +392,7 @@ struct AppFeaturePlayerTests {
       current: "B",
       isPlaying: isPlaying,
       scope: .favorites,
-      ending: ending,
+      repeatsOne: repeatsOne,
       filter: .favorites,
     )
 
@@ -341,13 +403,13 @@ struct AppFeaturePlayerTests {
     }
 
     #expect(calls.intent?.isPlaying == isPlaying)
-    #expect(calls.intent?.next?.ref == PlayRef(2, ending == .repeatOne ? "c" : "a"))
+    #expect(calls.intent?.next?.ref == PlayRef(2, repeatsOne ? "c" : "a"))
     #expect(store.state.filter == .favorites)
   }
 
   @Test
   func `deleting the only favorite in shuffle goes on with all clips`() async {
-    let store = makeStore(.loaded("aBc", current: "B", isPlaying: true, scope: .favorites, ending: .shuffle))
+    let store = makeStore(.loaded("aBc", current: "B", isPlaying: true, scope: .favorites, isShuffled: true))
     store.exhaustivity = .off
     await store.send(.player(.deleteButtonTapped(.letter("B"))))
     await store.send(.dialog(.deleteConfirmed))

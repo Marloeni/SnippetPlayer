@@ -9,13 +9,13 @@ import Testing
 @MainActor
 struct AppFeatureLibraryTests {
 
-  @Test(arguments: [EndingMode.playNext, .repeatOne])
-  func `restores the last clip paused, with its view and choice`(ending: EndingMode) async {
+  @Test(arguments: [false, true])
+  func `restores the last clip paused, with its view and repeat`(repeatsOne: Bool) async {
     let calls = ClientCalls()
 
     let stored = StoredLibrary(
       clips: .letters("AbCdE"),
-      ending: ending,
+      repeatsOne: repeatsOne,
       scope: .favorites,
       currentID: .letter("C"),
     )
@@ -27,28 +27,36 @@ struct AppFeatureLibraryTests {
     await store.receive(\.loaded) {
       $0.isLoaded = true
       $0.library = Library(clips: .letters("AbCdE"))
-      $0.expectEnding(ending)
+      $0.queue.setRepeatsOne(repeatsOne)
       $0.expectLoaded("C", number: 0, scope: .favorites)
     }
 
     await store.finish()
 
     #expect(calls.intent?.current?.ref == PlayRef(0, "C"))
-    #expect(calls.intent?.next?.ref == PlayRef(1, ending == .repeatOne ? "C" : "E"))
+    #expect(calls.intent?.next?.ref == PlayRef(1, repeatsOne ? "C" : "E"))
     #expect(calls.intent?.isPlaying == false)
     #expect(calls.lockScreen?.clock == .zero)
     #expect(calls.saves.value.isEmpty)
   }
 
-  @Test
-  func `restores shuffle`() async {
-    let stored = StoredLibrary(clips: .letters("abcd"), ending: .shuffle, currentID: .letter("c"))
+  @Test(arguments: [false, true])
+  func `restores shuffle, with or without repeat`(repeatsOne: Bool) async {
+    let stored = StoredLibrary(
+      clips: .letters("abcd"),
+      isShuffled: true,
+      repeatsOne: repeatsOne,
+      currentID: .letter("c"),
+    )
+
     let store = makeStore { $0.launch(stored) }
     store.exhaustivity = .off
     await store.send(.task)
     await store.receive(\.loaded)
     #expect(store.state.currentLetter == "c")
     #expect(Set(store.state.queue.upcoming.letters) == ["a", "b", "d"])
+    #expect(store.state.queue.repeatsOne == repeatsOne)
+    #expect(store.state.stored == stored)
     await store.finish()
   }
 
@@ -79,13 +87,13 @@ struct AppFeatureLibraryTests {
 
   @Test
   func `loads no clip if none was ever played`() async {
-    let store = makeStore { $0.launch(StoredLibrary(clips: .letters("abc"), ending: .repeatOne)) }
+    let store = makeStore { $0.launch(StoredLibrary(clips: .letters("abc"), repeatsOne: true)) }
     await store.send(.task)
 
     await store.receive(\.loaded) {
       $0.isLoaded = true
       $0.library = Library(clips: .letters("abc"))
-      $0.expectEnding(.repeatOne)
+      $0.queue.setRepeatsOne(true)
     }
 
     await store.finish()
@@ -125,7 +133,7 @@ struct AppFeatureLibraryTests {
     }
 
     await store.send(.task)
-    await store.send(.player(.endingSelected(.repeatOne))) { $0.expectEnding(.repeatOne) }
+    await store.send(.player(.repeatButtonTapped)) { $0.queue.setRepeatsOne(true) }
     await clock.advance(by: .seconds(1))
     #expect(!store.state.isLoaded)
     #expect(calls.saves.value.isEmpty)
@@ -135,7 +143,7 @@ struct AppFeatureLibraryTests {
     await store.receive(\.loaded) {
       $0.isLoaded = true
       $0.library = Library(clips: .letters("a"))
-      $0.expectEnding(.playNext)
+      $0.queue.setRepeatsOne(false)
       $0.expectLoaded("a", number: 0)
     }
 
