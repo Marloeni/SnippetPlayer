@@ -216,7 +216,11 @@ The three choices were chosen because they are as clear as the menu about the or
 
 AI testers only approximate people, and the numbers are useful for comparing designs, not as real success rates.
 
-On 2026-12-23 the control was removed at the owner's request, in favor of the Shuffle and Repeat switches of other music apps. The test of the finished app below shows whether the order is still understood.
+On 2026-12-23 the control was removed at the owner's request, in favor of the Shuffle and Repeat switches of other music apps. Four layouts were compared with three testers each, then the chosen one was tested with four new ones, all on mockups:
+
+- Shuffle on one screen twice made testers unsure which one to tap (65 to 70%, against 75 to 93% with a single one).
+- A repeat symbol with a "1" looked as if it was already on. Without it, all four read the state correctly.
+- Without anything playing, all four expected the following clips to play in order, on average 77%.
 
 ### Repeating it on the finished app
 
