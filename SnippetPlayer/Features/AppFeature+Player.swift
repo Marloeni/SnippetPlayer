@@ -26,10 +26,13 @@ extension AppFeature {
     case .seeked(let position):
       return seek(to: position, &state)
 
-    case .endingSelected(let ending):
+    case .shuffleButtonTapped:
       changeQueue(&state) { queue, clips, generator in
-        queue.setEnding(ending, in: clips, using: &generator)
+        queue.setShuffled(!queue.isShuffled, in: clips, using: &generator)
       }
+
+    case .repeatButtonTapped:
+      state.queue.setRepeatsOne(!state.queue.repeatsOne)
 
     case .favoriteButtonTapped(let id):
       changeLibrary(&state) { $0.toggleFavorite(id) }

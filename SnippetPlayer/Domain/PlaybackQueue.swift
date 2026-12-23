@@ -13,34 +13,36 @@ struct PlaybackQueue: Equatable, Sendable {
 
   /// The view playback was started from.
   private(set) var scope = ClipScope.all
-  private(set) var ending = EndingMode.playNext
+  private(set) var isShuffled = false
 
-  /// Clips already drawn in shuffle. Empty in the other modes.
+  /// The current clip follows itself. Going to another clip works as without it.
+  private(set) var repeatsOne = false
+
+  /// Clips already drawn in shuffle. Empty without it.
   var upcoming: [UUID] {
     drawn.map(\.id)
   }
 
   /// The clip that "next" loads.
   func skipTarget(in clips: [Clip]) -> UUID? {
-    switch ending {
-    case .shuffle: drawn.first?.id
-    case .playNext,
-         .repeatOne: neighbor(in: clips, step: 1)
-    }
+    guard !isShuffled else { return drawn.first?.id }
+    guard let index = currentIndex(in: clips) else { return nil }
+
+    // After the last clip, the list starts over.
+    return (clips[(index + 1)...] + clips[...index]).first(where: scope.contains)?.id
   }
 
   /// The clip that follows without anyone doing anything.
   func automaticNext(in clips: [Clip]) -> UUID? {
-    ending == .repeatOne ? currentID : skipTarget(in: clips)
+    repeatsOne ? currentID : skipTarget(in: clips)
   }
 
-  /// The clip that "previous" loads. `nil` means there is nothing to go back to.
+  /// The clip that "previous" loads. `nil` means there is nothing to go back to, such as at the
+  /// first clip of the view.
   func previousTarget(in clips: [Clip]) -> UUID? {
-    switch ending {
-    case .shuffle: previousIndex(in: clips).map { heard[$0].id }
-    case .playNext,
-         .repeatOne: neighbor(in: clips, step: -1)
-    }
+    guard !isShuffled else { return heardIndex(in: clips).map { heard[$0].id } }
+    guard let index = currentIndex(in: clips) else { return nil }
+    return clips[..<index].last(where: scope.contains)?.id
   }
 
   /// Starts at the clip, or keeps it if it is already current, and plays on in the given view.
@@ -63,14 +65,16 @@ struct PlaybackQueue: Equatable, Sendable {
   }
 
   /// Moves on to a clip, normally the one from ``skipTarget(in:)`` or ``automaticNext(in:)``.
+  /// A clip that follows itself changes nothing, so repeating doesn't use up a round of shuffle.
   mutating func advance(
     to id: UUID,
     in clips: [Clip],
     using generator: inout some RandomNumberGenerator,
   ) {
+    guard id != currentID else { return }
     rememberCurrent()
     currentID = id
-    guard ending == .shuffle else { return }
+    guard isShuffled else { return }
 
     if let next = drawn.first {
       round = next.round
@@ -85,12 +89,12 @@ struct PlaybackQueue: Equatable, Sendable {
 
   /// Moves to ``previousTarget(in:)``.
   mutating func goBack(in clips: [Clip], using generator: inout some RandomNumberGenerator) {
-    guard ending == .shuffle else {
+    guard isShuffled else {
       currentID = previousTarget(in: clips) ?? currentID
       return
     }
 
-    guard let index = previousIndex(in: clips), let currentID else { return }
+    guard let index = heardIndex(in: clips), let currentID else { return }
     drawn.insert(Play(id: currentID, round: round), at: 0)
     self.currentID = heard[index].id
     round = heard[index].round
@@ -98,13 +102,18 @@ struct PlaybackQueue: Equatable, Sendable {
     tidy(in: clips, using: &generator)
   }
 
-  mutating func setEnding(
-    _ ending: EndingMode,
+  mutating func setRepeatsOne(_ repeatsOne: Bool) {
+    self.repeatsOne = repeatsOne
+  }
+
+  /// Turning shuffle on starts a new round with the current clip.
+  mutating func setShuffled(
+    _ isShuffled: Bool,
     in clips: [Clip],
     using generator: inout some RandomNumberGenerator,
   ) {
-    guard ending != self.ending else { return }
-    self.ending = ending
+    guard isShuffled != self.isShuffled else { return }
+    self.isShuffled = isShuffled
     heard = []
     startRound(in: clips, using: &generator)
   }
@@ -122,7 +131,7 @@ struct PlaybackQueue: Equatable, Sendable {
     if scope == .favorites, !new.isEmpty, members(of: new).isEmpty {
       scope = .all
       startRound(in: new, using: &generator)
-    } else if ending == .shuffle {
+    } else if isShuffled {
       join(members(of: new).filter { !oldMembers.contains($0) }, using: &generator)
       tidy(in: new, using: &generator)
     }
@@ -155,7 +164,7 @@ struct PlaybackQueue: Equatable, Sendable {
 
   private static let heardLimit = 100
 
-  /// The round the current clip belongs to in shuffle. 0 in the other modes.
+  /// The round the current clip belongs to in shuffle. 0 without it.
   private var round = 0
 
   /// What follows in shuffle: the rest of this round, or the next round once this one is used up.
@@ -169,30 +178,19 @@ struct PlaybackQueue: Equatable, Sendable {
     clips.filter(scope.contains).map(\.id)
   }
 
-  /// Searches the shared order from the current clip, which may have left the view by now.
-  private func neighbor(in clips: [Clip], step: Int) -> UUID? {
-    guard let currentID, let start = clips.firstIndex(where: { $0.id == currentID }) else {
-      return nil
-    }
-
-    for distance in 1...clips.count {
-      let index = (start + step * distance + clips.count) % clips.count
-      if scope.contains(clips[index]) {
-        return clips[index].id
-      }
-    }
-
-    return nil
+  /// The position in the shared order, which also counts for a clip that has left the view.
+  private func currentIndex(in clips: [Clip]) -> Int? {
+    clips.firstIndex { $0.id == currentID }
   }
 
   /// Skips clips that left the view, and the current one, which could otherwise follow itself.
-  private func previousIndex(in clips: [Clip]) -> Int? {
+  private func heardIndex(in clips: [Clip]) -> Int? {
     let members = Set(members(of: clips))
     return heard.lastIndex { $0.id != currentID && members.contains($0.id) }
   }
 
   private mutating func rememberCurrent() {
-    guard ending == .shuffle, let currentID else { return }
+    guard isShuffled, let currentID else { return }
     heard.append(Play(id: currentID, round: round))
   }
 
@@ -204,7 +202,7 @@ struct PlaybackQueue: Equatable, Sendable {
     let latest = drawn.last?.round ?? round
     drawn = []
     round = 0
-    guard ending == .shuffle, let currentID else { return }
+    guard isShuffled, let currentID else { return }
     round = latest + 1
 
     drawn = members(of: clips)
@@ -240,7 +238,7 @@ struct PlaybackQueue: Equatable, Sendable {
     in clips: [Clip],
     using generator: inout some RandomNumberGenerator,
   ) {
-    guard ending == .shuffle, let currentID else { return }
+    guard isShuffled, let currentID else { return }
     let existing = Set(clips.map(\.id))
     heard = heard.filter { existing.contains($0.id) }.suffix(max(Self.heardLimit, clips.count))
 

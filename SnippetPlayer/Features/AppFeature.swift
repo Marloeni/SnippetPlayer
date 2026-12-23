@@ -75,7 +75,8 @@ struct AppFeature {
     case nextButtonTapped
     case previousButtonTapped
     case seeked(TimeInterval)
-    case endingSelected(EndingMode)
+    case shuffleButtonTapped
+    case repeatButtonTapped
     case favoriteButtonTapped(UUID)
     case renameButtonTapped(UUID)
     case deleteButtonTapped(UUID)
@@ -230,7 +231,8 @@ extension AppFeature.State {
 
     return StoredLibrary(
       clips: library.clips,
-      ending: queue.ending,
+      isShuffled: queue.isShuffled,
+      repeatsOne: queue.repeatsOne,
       scope: queue.scope,
       currentID: queue.currentID,
     )

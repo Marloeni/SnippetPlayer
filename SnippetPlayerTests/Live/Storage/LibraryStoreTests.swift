@@ -28,7 +28,8 @@ struct LibraryStoreTests {
 
     let library = StoredLibrary(
       clips: clips,
-      ending: .shuffle,
+      isShuffled: true,
+      repeatsOne: true,
       scope: .favorites,
       currentID: clips[1].id,
     )
@@ -36,6 +37,67 @@ struct LibraryStoreTests {
     _ = try await store.load()
     try await store.save(library, sequence: 1)
     #expect(try await LibraryStore(folders: folders).load() == library)
+  }
+
+  /// Written by an early version, which had one setting with three choices.
+  @Test(arguments: [("playNext", false, false), ("repeatOne", false, true), ("shuffle", true, false)])
+  func `a library of an early version keeps everything`(
+    ending: String,
+    isShuffled: Bool,
+    repeatsOne: Bool,
+  ) async throws {
+    let video = try #require(UUID(uuidString: "C8D6DDD6-4A12-45BD-AE25-45D8F5C46260"))
+    let audio = try #require(UUID(uuidString: "55E885F5-ECBF-40E5-B2A6-2BD6AF7FD64F"))
+
+    let json = """
+      {"scope":"favorites","currentID":"55E885F5-ECBF-40E5-B2A6-2BD6AF7FD64F","clips":[\
+      {"mediaFilename":"media.mov","id":"C8D6DDD6-4A12-45BD-AE25-45D8F5C46260","duration":12.5,\
+      "kind":"video","loudness":-14.25,"isFavorite":false},\
+      {"mediaFilename":"media.m4a","loudness":-9.5,"id":"55E885F5-ECBF-40E5-B2A6-2BD6AF7FD64F",\
+      "duration":20,"soundFilename":"sound.m4a","name":"Forest one","isFavorite":true,"kind":"audio"}\
+      ],"ending":"\(ending)"}
+      """
+
+    for (id, names) in [(video, ["media.mov"]), (audio, ["media.m4a", "sound.m4a"])] {
+      let folder = folders.folder(for: id)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+      for name in names {
+        try Data("media".utf8).write(to: folder.appending(path: name))
+      }
+    }
+
+    try Data(json.utf8).write(to: folders.library)
+
+    let expected = StoredLibrary(
+      clips: [
+        Clip(id: video, kind: .video, mediaFilename: "media.mov", duration: 12.5, loudness: -14.25),
+        Clip(
+          id: audio,
+          kind: .audio,
+          mediaFilename: "media.m4a",
+          soundFilename: "sound.m4a",
+          duration: 20,
+          loudness: -9.5,
+          name: "Forest one",
+          isFavorite: true,
+        ),
+      ],
+      isShuffled: isShuffled,
+      repeatsOne: repeatsOne,
+      scope: .favorites,
+      currentID: audio,
+    )
+
+    let loaded = try #require(try await store.load())
+    #expect(loaded == expected)
+    #expect(Set(temporary.names(in: folders.clips)) == [video.uuidString, audio.uuidString])
+    #expect(!temporary.names(in: folders.root).contains { $0.hasPrefix("library-unreadable-") })
+
+    // The next save writes the new settings.
+    try await store.save(loaded, sequence: 1)
+    #expect(try await LibraryStore(folders: folders).load() == expected)
+    #expect(Set(temporary.names(in: folders.clips)) == [video.uuidString, audio.uuidString])
   }
 
   @Test

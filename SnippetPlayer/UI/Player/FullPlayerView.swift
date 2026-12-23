@@ -100,8 +100,6 @@ private struct PlayerContent: View {
       }
 
       PlayerTransport(isPlaying: store.isPlaying) { store.send(.player($0)) }
-
-      EndingControl(selection: store.queue.ending) { store.send(.player(.endingSelected($0))) }
     }
     .padding(.horizontal, 24)
     .padding(.top, 4)

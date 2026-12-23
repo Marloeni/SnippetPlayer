@@ -107,12 +107,42 @@ struct LibraryTests {
   func `stored library survives encoding`() throws {
     let stored = StoredLibrary(
       clips: [.fixture("A", isFavorite: true, name: "Forest one"), .fixture("b")],
-      ending: .shuffle,
+      isShuffled: true,
+      repeatsOne: true,
       scope: .favorites,
       currentID: .letter("A"),
     )
 
     let decoded = try JSONDecoder().decode(StoredLibrary.self, from: JSONEncoder().encode(stored))
     #expect(decoded == stored)
+  }
+
+  @Test(arguments: [
+    (#""ending":"playNext""#, false, false),
+    (#""ending":"shuffle""#, true, false),
+    (#""ending":"repeatOne""#, false, true),
+    (#""ending":"unknown""#, false, false),
+    (#""ending":7"#, false, false),
+    (#""scope":"unknown","currentID":"unknown","isShuffled":"unknown""#, false, false),
+    (#""isShuffled":true"#, true, false),
+    (#""ending":"shuffle","isShuffled":false,"repeatsOne":true"#, false, true),
+  ])
+  func `missing and unknown settings never cost the clips`(
+    settings: String,
+    isShuffled: Bool,
+    repeatsOne: Bool,
+  ) throws {
+    let clips = [Clip.fixture("a")]
+    let encodedClips = try String(decoding: JSONEncoder().encode(clips), as: UTF8.self)
+    let json = Data(#"{"clips":\#(encodedClips),\#(settings)}"#.utf8)
+    let decoded = try JSONDecoder().decode(StoredLibrary.self, from: json)
+    #expect(decoded == StoredLibrary(clips: clips, isShuffled: isShuffled, repeatsOne: repeatsOne))
+  }
+
+  @Test(arguments: ["{}", #"{"clips":[{}],"ending":"shuffle"}"#])
+  func `unreadable clips are an error, not an empty library`(json: String) {
+    #expect(throws: DecodingError.self) {
+      try JSONDecoder().decode(StoredLibrary.self, from: Data(json.utf8))
+    }
   }
 }
