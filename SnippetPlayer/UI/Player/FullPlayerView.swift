@@ -30,6 +30,8 @@ struct FullPlayerView: View {
             Menu("More", systemImage: "ellipsis") {
               ClipMenu(clip: clip) { store.send(.player($0)) }
             }
+            // An open menu must not switch to the next clip, or a tap could delete the wrong one.
+            .id(clip.id)
           }
         }
       }
