@@ -43,6 +43,7 @@ struct ClipTile: View {
     .buttonStyle(.plain)
     .overlay(alignment: .topTrailing) {
       HeartButton(isFavorite: clip.isFavorite) {
+        guard !HoldMenuRecognizer.isTouchClosingMenu else { return }
         store.send(.player(.favoriteButtonTapped(clip.id)))
       }
     }
