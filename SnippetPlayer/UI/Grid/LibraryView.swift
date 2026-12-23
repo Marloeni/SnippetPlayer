@@ -21,14 +21,6 @@ struct LibraryView: View {
         .navigationTitle(store.filter == .favorites ? "Favorites" : "Snippets")
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
-          if !store.library.items.isEmpty {
-            ToolbarItem(placement: .topBarTrailing) {
-              FilterButton(store: store)
-            }
-
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-          }
-
           if store.isLoaded {
             ToolbarItem(placement: .topBarTrailing) {
               Menu("Add", systemImage: "plus") {
@@ -73,6 +65,8 @@ private struct LibraryContent: View {
     } else {
       ScrollView {
         VStack(spacing: 20) {
+          ListHeader(store: store)
+
           if store.visibleItems.isEmpty {
             EmptyFavoritesView {
               store.send(.grid(.showAllButtonTapped))
@@ -90,18 +84,33 @@ private struct LibraryContent: View {
   }
 }
 
-// MARK: - FilterButton
+// MARK: - ListHeader
 
-private struct FilterButton: View {
+/// Belongs to the grid below and scrolls with it.
+private struct ListHeader: View {
+
   let store: StoreOf<AppFeature>
 
   var body: some View {
-    let isOn = store.filter == .favorites
+    let isFiltered = store.filter == .favorites
 
-    Button("Favorites", systemImage: isOn ? "heart.fill" : "heart") {
-      store.send(.grid(.filterButtonTapped))
+    HStack(spacing: 8) {
+      ToggleButton.shuffle(isOn: store.queue.isShuffled, style: .filled) {
+        store.send(.player(.shuffleButtonTapped))
+      }
+
+      // A heart alone would look like the ones on the clips.
+      ToggleButton(
+        title: "Favorites",
+        symbol: isFiltered ? "heart.fill" : "heart",
+        isOn: isFiltered,
+        style: .labeled,
+      ) {
+        store.send(.grid(.filterButtonTapped))
+      }
+      .accessibilityHint("Shows only favorites")
     }
-    // Toolbars drop the selected trait, so the label has to tell whether the filter is on.
-    .accessibilityLabel(isOn ? "Show all snippets" : "Show only favorites")
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
+
 }

@@ -43,7 +43,7 @@ struct BottomBar: View {
 
 // MARK: - PlayerBar
 
-/// Opens the full player, except for its two buttons.
+/// Opens the full player, except for its buttons.
 private struct PlayerBar: View {
 
   // MARK: Internal
@@ -53,50 +53,24 @@ private struct PlayerBar: View {
   let playerNamespace: Namespace.ID
 
   var body: some View {
-    HStack(spacing: 0) {
-      Button {
-        store.send(.player(.barTapped))
-      } label: {
-        HStack(spacing: 12) {
-          ClipPicture(id: clip.id)
-            .frame(width: 48, height: 48)
-            .clipShape(.rect(cornerRadius: 12))
+    Group {
+      if dynamicTypeSize.isAccessibilitySize {
+        VStack(spacing: 0) {
+          info
+            .padding(.trailing, 10)
 
-          VStack(alignment: .leading, spacing: 4) {
-            if let name = clip.name {
-              Text(name)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .lineLimit(1)
-            }
-
-            WhatFollows(repeatsOne: store.queue.repeatsOne, scope: store.queue.scope, clipID: store.upNext?.id)
+          HStack(spacing: 24) {
+            controls
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.bottom, 6)
         }
-        .padding(.leading, 10)
-        .padding(.vertical, 10)
-        .contentShape(.rect)
+      } else {
+        HStack(spacing: 0) {
+          info
+          controls
+        }
+        .padding(.trailing, 6)
       }
-      .buttonStyle(.plain)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(clip.name ?? "Snippet")
-      .accessibilityValue(accessibilityValue)
-      .accessibilityAddTraits(.isButton)
-      .accessibilityAction { store.send(.player(.barTapped)) }
-      .accessibilityHint("Opens the player")
-
-      BarButton(
-        title: store.isPlaying ? "Pause" : "Play",
-        symbol: store.isPlaying ? "pause.fill" : "play.fill",
-      ) {
-        store.send(.player(.playPauseButtonTapped))
-      }
-
-      BarButton(title: "Next", symbol: "forward.end.fill") {
-        store.send(.player(.nextButtonTapped))
-      }
-      .padding(.trailing, 6)
     }
     // Larger text would leave no room for the name between the picture and the buttons.
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -109,6 +83,64 @@ private struct PlayerBar: View {
   // MARK: Private
 
   private static let cornerRadius = 22.0
+
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  private var info: some View {
+    Button {
+      store.send(.player(.barTapped))
+    } label: {
+      HStack(spacing: 12) {
+        ClipPicture(id: clip.id)
+          .frame(width: 48, height: 48)
+          .clipShape(.rect(cornerRadius: 12))
+
+        VStack(alignment: .leading, spacing: 4) {
+          if let name = clip.name {
+            Text(name)
+              .font(.subheadline)
+              .fontWeight(.semibold)
+              .lineLimit(1)
+          }
+
+          WhatFollows(repeatsOne: store.queue.repeatsOne, scope: store.queue.scope, clipID: store.upNext?.id)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .padding(.leading, 10)
+      .padding(.vertical, 10)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(clip.name ?? "Snippet")
+    .accessibilityValue(accessibilityValue)
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { store.send(.player(.barTapped)) }
+    .accessibilityHint("Opens the player")
+  }
+
+  @ContentBuilder
+  private var controls: some View {
+    BarButton(title: "Previous", symbol: "backward.end.fill") {
+      store.send(.player(.previousButtonTapped))
+    }
+
+    BarButton(
+      title: store.isPlaying ? "Pause" : "Play",
+      symbol: store.isPlaying ? "pause.fill" : "play.fill",
+    ) {
+      store.send(.player(.playPauseButtonTapped))
+    }
+
+    BarButton(title: "Next", symbol: "forward.end.fill") {
+      store.send(.player(.nextButtonTapped))
+    }
+
+    ToggleButton.repeatOne(isOn: store.queue.repeatsOne) {
+      store.send(.player(.repeatButtonTapped))
+    }
+  }
 
   private var accessibilityValue: String {
     guard !store.queue.repeatsOne else { return "Repeats" }
@@ -133,11 +165,10 @@ private struct WhatFollows: View {
   var body: some View {
     HStack(spacing: 6) {
       if repeatsOne {
-        Image(systemName: "repeat")
+        Text("Repeats")
+          .lineLimit(1)
       } else if let clipID {
         label
-          .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-          .minimumScaleFactor(0.8)
 
         ClipPicture(id: clipID)
           .frame(width: pictureSize, height: pictureSize)
@@ -149,15 +180,25 @@ private struct WhatFollows: View {
 
   // MARK: Private
 
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
   @ScaledMetric(relativeTo: .footnote)
   private var pictureSize = 20.0
 
-  private var label: Text {
+  @ContentBuilder
+  private var label: some View {
     switch scope {
-    case .all: Text("Up next")
-    case .favorites: Text("\(Image(systemName: "heart.fill")) Only favorites · Next")
+    case .all:
+      Text("Up next")
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+
+    case .favorites:
+      ViewThatFits(in: .horizontal) {
+        Text("\(Image(systemName: "heart.fill")) Only favorites · Next")
+
+        Text("\(Image(systemName: "heart.fill")) Up next")
+          .minimumScaleFactor(0.65)
+      }
+      .lineLimit(1)
     }
   }
 

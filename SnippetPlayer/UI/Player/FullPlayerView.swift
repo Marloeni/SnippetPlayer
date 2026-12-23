@@ -28,7 +28,7 @@ struct FullPlayerView: View {
         if let clip = store.currentClip {
           ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
-              ClipMenu(clip: clip) { store.send(.player($0)) }
+              ClipMenu(clip: clip, includesFavorite: false) { store.send(.player($0)) }
             }
             // An open menu must not switch to the next clip, or a tap could delete the wrong one.
             .id(clip.id)
@@ -99,7 +99,11 @@ private struct PlayerContent: View {
         store.send(.player(.seeked(position)))
       }
 
-      PlayerTransport(isPlaying: store.isPlaying) { store.send(.player($0)) }
+      PlayerTransport(
+        isPlaying: store.isPlaying,
+        isShuffled: store.queue.isShuffled,
+        repeatsOne: store.queue.repeatsOne,
+      ) { store.send(.player($0)) }
     }
     .padding(.horizontal, 24)
     .padding(.top, 4)

@@ -21,17 +21,17 @@ struct ToggleButton: View {
 
         if style == .labeled {
           Text(title)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
         }
       }
       .modifier(ToggleShape(isOn: isOn, style: style))
     }
     .buttonStyle(.plain)
     .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isOn)
-    .accessibilityElement(children: .ignore)
     .accessibilityLabel(title)
     .accessibilityValue(isOn ? "On" : "Off")
-    .accessibilityAddTraits([.isButton, .isToggle])
-    .accessibilityAction(.default, action)
+    .accessibilityAddTraits(.isToggle)
   }
 
   // MARK: Private
