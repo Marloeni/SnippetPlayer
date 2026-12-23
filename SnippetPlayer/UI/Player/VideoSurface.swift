@@ -58,6 +58,12 @@ final class VideoSurfaceView: UIView {
     super.layoutSubviews()
     playerView.frame = bounds
     lastFrame?.frame = bounds
+    matchHostClock()
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    matchHostClock()
   }
 
   func connect(to player: AVPlayer) {
@@ -74,11 +80,22 @@ final class VideoSurfaceView: UIView {
       },
     ]
 
+    // Also called when playing starts and after jumps.
+    let interval = CMTime(value: 1, timescale: 2)
+    let observer = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] _ in
+      onMain { self?.matchHostClock() }
+    }
+
+    stopObservingTime = { player.removeTimeObserver(observer) }
+
+    matchHostClock()
     updateVisibility()
   }
 
   func disconnect() {
     observations = []
+    stopObservingTime?()
+    stopObservingTime = nil
     playerView.playerLayer?.player = nil
   }
 
@@ -87,6 +104,7 @@ final class VideoSurfaceView: UIView {
   private let clipID: UUID
   private let playerView = PlayerLayerView()
   private var observations = [NSKeyValueObservation]()
+  private var stopObservingTime: (() -> Void)?
 
   /// Covers the moment in which the player changes to another item, for example while this clip
   /// fades out and the next one is already loaded.
@@ -100,6 +118,19 @@ final class VideoSurfaceView: UIView {
     else { return false }
 
     return asset.url.deletingLastPathComponent().lastPathComponent == clipID.uuidString
+  }
+
+  /// Undoes the delay of the window's clock. UIKit stops that clock while it takes the picture of a
+  /// dragged view, and never catches up. Video frames carry the real time, so they appear late, and
+  /// from about 0.1 seconds on not at all.
+  private func matchHostClock() {
+    guard let playerLayer = playerView.playerLayer else { return }
+    let now = CACurrentMediaTime()
+    let delay = now - layer.convertTime(now, from: nil)
+
+    if abs(playerLayer.timeOffset - delay) > 0.002 {
+      playerLayer.timeOffset = delay
+    }
   }
 
   private func keepLastFrame() {
