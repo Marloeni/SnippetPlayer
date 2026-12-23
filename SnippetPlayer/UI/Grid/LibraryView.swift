@@ -103,7 +103,7 @@ private struct FilterButton: View {
     Button("Favorites", systemImage: isOn ? "heart.fill" : "heart") {
       store.send(.grid(.filterButtonTapped))
     }
-    .accessibilityLabel("Show only favorites")
-    .accessibilityAddTraits(isOn ? .isSelected : [])
+    // Toolbars drop the selected trait, so the label has to tell whether the filter is on.
+    .accessibilityLabel(isOn ? "Show all snippets" : "Show only favorites")
   }
 }
